@@ -24,7 +24,8 @@ it one tooth with **Q** or **E**, or click the nearby gear.
 The live HUD tracks the active level, score, elapsed run time, synchronized
 mechanisms, and integrity. The timer spans both levels and freezes on win or
 loss; starting a new run resets it and the score. Opening a level's door awards
-100 points per synchronized mechanism.
+100 points per synchronized mechanism. In Level 2, the synchronized count
+pulses on the final move before the coupled five-gear train aligns.
 Level 1 includes a three-step tutorial with highlighted gear targets. Level 2
 keeps the same controls without tutorial prompts and adds two sweeping pendulum
 blades plus staggered steam vents. Integrity starts at 100 and resets at the

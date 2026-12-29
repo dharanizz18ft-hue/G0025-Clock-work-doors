@@ -83,6 +83,7 @@
   const levelValue = document.getElementById("level-value");
   const scoreValue = document.getElementById("score-value");
   const timerValue = document.getElementById("timer-value");
+  const synchronizedStat = document.getElementById("synchronized-stat");
   const synchronizedValue = document.getElementById("synchronized-value");
   const startScreen = document.getElementById("start-screen");
   const startButton = document.getElementById("start-button");
@@ -99,6 +100,7 @@
     || !levelValue
     || !scoreValue
     || !timerValue
+    || !(synchronizedStat instanceof HTMLElement)
     || !synchronizedValue
     || !(startScreen instanceof HTMLElement)
     || !(startButton instanceof HTMLButtonElement)
@@ -116,6 +118,7 @@
   const hazardIntegrityPenalty = 25;
   const hazardInvulnerabilityDuration = 1.2;
   const pointsPerSynchronizedMechanism = 100;
+  const synchronizationTolerance = (4 * Math.PI) / 180;
   let currentState = GameState.START;
   let currentLevel = 1;
   let previousTimestamp = null;
@@ -343,7 +346,9 @@
     const levelText = `${currentLevel}`;
     const scoreText = score.toLocaleString("en-US");
     const timeText = formatElapsedTime(runElapsed);
-    const synchronizedText = `${getSynchronizedMechanismCount()} / ${mechanisms.length}`;
+    const synchronizedCount = getSynchronizedMechanismCount();
+    const synchronizedText = `${synchronizedCount} / ${mechanisms.length}`;
+    const nearSync = isOneTurnFromSynchronization(synchronizedCount);
     if (levelValue.textContent !== levelText) {
       levelValue.textContent = levelText;
     }
@@ -355,6 +360,10 @@
     }
     if (synchronizedValue.textContent !== synchronizedText) {
       synchronizedValue.textContent = synchronizedText;
+    }
+    const nearSyncState = `${nearSync}`;
+    if (synchronizedStat.dataset.nearSync !== nearSyncState) {
+      synchronizedStat.dataset.nearSync = nearSyncState;
     }
   }
 
@@ -670,7 +679,6 @@
   }
 
   function getSynchronizedMechanismCount() {
-    const tolerance = (4 * Math.PI) / 180;
     let synchronizedCount = 0;
     for (const target of synchronizationTargets) {
       const mechanism = mechanisms.find((item) => item.id === target.id);
@@ -679,7 +687,7 @@
       }
 
       const difference = normalizeAngle(mechanism.rotation - target.rotation + Math.PI) - Math.PI;
-      if (Math.abs(difference) <= tolerance) {
+      if (Math.abs(difference) <= synchronizationTolerance) {
         synchronizedCount += 1;
       }
     }
@@ -688,6 +696,37 @@
 
   function isSynchronized() {
     return getSynchronizedMechanismCount() === synchronizationTargets.length;
+  }
+
+  function isOneTurnFromSynchronization(synchronizedCount) {
+    if (
+      currentState !== GameState.LEVEL2
+      || mechanisms.length !== 5
+      || doorTriggered
+      || synchronizedCount === mechanisms.length
+    ) {
+      return false;
+    }
+
+    return mechanisms.some((mechanism) => (
+      [-1, 1].some((direction) => wouldSynchronizeAfterTurn(mechanism, direction))
+    ));
+  }
+
+  function wouldSynchronizeAfterTurn(mechanism, direction) {
+    const changes = getGearRotationChanges(mechanism, direction);
+    return synchronizationTargets.every((target) => {
+      const currentMechanism = mechanisms.find((item) => item.id === target.id);
+      if (!currentMechanism) {
+        throw new Error(`Sync target references an unknown mechanism: ${target.id}`);
+      }
+
+      const nextRotation = normalizeAngle(
+        currentMechanism.rotation + (changes.get(target.id) ?? 0),
+      );
+      const difference = normalizeAngle(nextRotation - target.rotation + Math.PI) - Math.PI;
+      return Math.abs(difference) <= synchronizationTolerance;
+    });
   }
 
   function getNearbyMechanism() {
@@ -736,8 +775,24 @@
       throw new Error(`Unknown clockwork mechanism: ${mechanism.id}`);
     }
 
+    for (const [mechanismId, delta] of getGearRotationChanges(target, direction)) {
+      const item = mechanisms.find((candidate) => candidate.id === mechanismId);
+      if (!item) {
+        throw new Error(`Gear mesh references an unknown mechanism: ${mechanismId}`);
+      }
+      item.rotation = normalizeAngle(item.rotation + delta);
+    }
+    if (currentState === GameState.LEVEL1 && tutorialStep === 1 && target.id === "left") {
+      tutorialHasRotated = true;
+    }
+    playGearClick();
+    updateTutorial();
+    updateInteractionHud();
+  }
+
+  function getGearRotationChanges(target, direction) {
     const targetDelta = (direction * Math.PI * 2) / target.toothCount;
-    target.rotation = normalizeAngle(target.rotation + targetDelta);
+    const changes = new Map([[target.id, targetDelta]]);
     const pending = [{ id: target.id, delta: targetDelta }];
     const visited = new Set([target.id]);
 
@@ -766,17 +821,12 @@
         const followerDelta = (
           meshDirection * current.delta * currentGear.toothCount
         ) / follower.toothCount;
-        follower.rotation = normalizeAngle(follower.rotation + followerDelta);
+        changes.set(followerId, followerDelta);
         visited.add(followerId);
         pending.push({ id: followerId, delta: followerDelta });
       }
     }
-    if (currentState === GameState.LEVEL1 && tutorialStep === 1 && target.id === "left") {
-      tutorialHasRotated = true;
-    }
-    playGearClick();
-    updateTutorial();
-    updateInteractionHud();
+    return changes;
   }
 
   function activateAudio() {

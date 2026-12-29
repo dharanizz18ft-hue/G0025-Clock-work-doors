@@ -162,6 +162,29 @@ body {
   font-weight: 700;
 }
 
+.live-stat-synchronized dd {
+  transition: color 250ms ease, text-shadow 250ms ease;
+}
+
+.live-stat-synchronized[data-near-sync="true"] dd {
+  animation: near-sync-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes near-sync-pulse {
+  0%,
+  100% {
+    color: #f0e5cf;
+    text-shadow: 0 0 0 rgb(238 208 138 / 0%);
+    transform: scale(1);
+  }
+
+  50% {
+    color: var(--brass-bright);
+    text-shadow: 0 0 0.45rem rgb(238 208 138 / 65%);
+    transform: scale(1.05);
+  }
+}
+
 .start-screen {
   position: absolute;
   z-index: 4;
@@ -484,5 +507,13 @@ body {
     padding: 0.55rem 0.7rem;
     text-align: center;
     transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-stat-synchronized[data-near-sync="true"] dd {
+    animation: none;
+    color: var(--brass-bright);
+    text-shadow: 0 0 0.4rem rgb(238 208 138 / 55%);
   }
 }
