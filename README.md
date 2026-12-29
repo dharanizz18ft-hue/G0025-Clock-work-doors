@@ -15,9 +15,16 @@ It also includes a standalone HTML canvas and HUD shell for the browser UI.
 3. Open the project and press **F6** to run the main scene, or **F5** to run
    the project.
 
+For the browser shell, open `index.html` in a browser. Press **Enter** or
+**Space** to start and **Enter** to restart after a win or loss.
+The browser state machine starts at `START`; gameplay code can advance it with
+`window.clockWorkDoors.transitionTo("LEVEL2")`, `"WIN"`, or `"LOSE"` as allowed
+by the current state. Invalid transitions are rejected.
+
 ## Project structure
 
 - `project.godot` - Godot project settings and main-scene entry point.
 - `scenes/main.tscn` - Empty 2D root scene for future game development.
 - `index.html` - Single-canvas browser shell with placeholder HUD regions.
 - `style.css` - Brass-and-mahogany clock tower arena and HUD styling.
+- `game.js` - Browser game loop, delta-time updates, and game state machine.

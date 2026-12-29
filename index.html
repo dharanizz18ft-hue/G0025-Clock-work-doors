@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#211511">
     <title>G0025: Clock Work Doors</title>
     <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
   </head>
   <body>
     <main class="game-shell" aria-label="Clock Work Doors game">
@@ -18,7 +19,7 @@
       <section class="hud" aria-label="Heads-up display">
         <div id="hud-status" class="hud-panel" aria-label="Game status">
           <span class="hud-label">Status</span>
-          <span class="hud-value" id="status-value">—</span>
+          <span class="hud-value" id="status-value" aria-live="polite">—</span>
         </div>
         <div id="hud-objective" class="hud-panel" aria-label="Current objective">
           <span class="hud-label">Objective</span>
