@@ -23,7 +23,9 @@ it one tooth with **Q** or **E**, or click the nearby gear.
 Level 1 includes a three-step tutorial with highlighted gear targets. Level 2
 keeps the same controls without tutorial prompts and adds two sweeping pendulum
 blades plus staggered steam vents. Vents glow before firing; contact with a
-blade or an active steam jet causes a loss.
+blade or an active steam jet knocks the engineer back and costs 25 integrity.
+Brief post-hit protection prevents repeated damage from one collision; four
+hits exhaust the 100-point integrity meter and cause a loss.
 The three gears form a chained external train with **12:8:10** teeth. Turning
 any gear drives the other two at the matching inverse ratios. Align all three
 brass index markers to synchronize the mechanism;

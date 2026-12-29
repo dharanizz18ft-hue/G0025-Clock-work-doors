@@ -128,6 +128,70 @@ body {
   font-size: 1rem;
 }
 
+.integrity-display {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+}
+
+.integrity-display[hidden] {
+  display: none;
+}
+
+.integrity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.integrity-heading .hud-label {
+  margin: 0;
+}
+
+.integrity-value {
+  color: var(--brass-bright);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.integrity-meter {
+  display: block;
+  width: 100%;
+  height: 0.55rem;
+  overflow: hidden;
+  border: 1px solid rgb(215 170 91 / 72%);
+  border-radius: 999px;
+  appearance: none;
+  background: #211915;
+}
+
+.integrity-meter::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #211915;
+}
+
+.integrity-meter::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9f7540, #e1c27a);
+  transition: width 180ms ease;
+}
+
+.integrity-meter::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9f7540, #e1c27a);
+}
+
+.integrity-display[data-state="warning"] .integrity-meter::-webkit-progress-value,
+.integrity-display[data-state="warning"] .integrity-meter::-moz-progress-bar {
+  background: linear-gradient(90deg, #b45b32, #e4a34f);
+}
+
+.integrity-display[data-state="critical"] .integrity-meter::-webkit-progress-value,
+.integrity-display[data-state="critical"] .integrity-meter::-moz-progress-bar {
+  background: linear-gradient(90deg, #852c28, #d65b42);
+}
+
 #hud-status {
   grid-column: 1;
   grid-row: 1;

@@ -20,6 +20,20 @@
         <div id="hud-status" class="hud-panel" aria-label="Game status">
           <span class="hud-label">Status</span>
           <span class="hud-value" id="status-value" aria-live="polite">—</span>
+          <div id="integrity-display" class="integrity-display" hidden>
+            <div class="integrity-heading">
+              <span class="hud-label">Integrity</span>
+              <span id="integrity-value" class="integrity-value" aria-live="polite">100%</span>
+            </div>
+            <progress
+              id="integrity-meter"
+              class="integrity-meter"
+              max="100"
+              value="100"
+              aria-label="Engineer integrity"
+              aria-valuetext="100 percent"
+            >100%</progress>
+          </div>
         </div>
         <div id="hud-objective" class="hud-panel" aria-label="Current objective">
           <span class="hud-label">Objective</span>

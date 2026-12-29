@@ -80,6 +80,9 @@
   const statusValue = document.getElementById("status-value");
   const objectiveValue = document.getElementById("objective-value");
   const controlsValue = document.getElementById("controls-value");
+  const integrityDisplay = document.getElementById("integrity-display");
+  const integrityMeter = document.getElementById("integrity-meter");
+  const integrityValue = document.getElementById("integrity-value");
   const tutorialCallout = document.getElementById("tutorial-callout");
   const tutorialStepLabel = document.getElementById("tutorial-step-label");
   const tutorialMessage = document.getElementById("tutorial-message");
@@ -87,6 +90,9 @@
     !statusValue
     || !objectiveValue
     || !controlsValue
+    || !integrityDisplay
+    || !(integrityMeter instanceof HTMLProgressElement)
+    || !integrityValue
     || !tutorialCallout
     || !tutorialStepLabel
     || !tutorialMessage
@@ -94,6 +100,9 @@
     throw new Error("One or more HUD or tutorial elements are missing.");
   }
 
+  const maximumIntegrity = 100;
+  const hazardIntegrityPenalty = 25;
+  const hazardInvulnerabilityDuration = 1.2;
   let currentState = GameState.START;
   let previousTimestamp = null;
   let stateElapsed = 0;
@@ -101,6 +110,8 @@
   let viewHeight = 0;
   let doorTriggered = false;
   let doorOpenProgress = 0;
+  let integrity = maximumIntegrity;
+  let hazardInvulnerabilityRemaining = 0;
   let tutorialStep = -1;
   let tutorialHasRotated = false;
   const doorOpenDuration = 2.8;
@@ -213,6 +224,8 @@
     if (nextState === GameState.START) {
       doorTriggered = false;
       doorOpenProgress = 0;
+      integrity = maximumIntegrity;
+      hazardInvulnerabilityRemaining = 0;
       nextMechanicalTick = 0;
       tutorialStep = -1;
       tutorialHasRotated = false;
@@ -226,6 +239,8 @@
     if (nextState === GameState.LEVEL2) {
       doorTriggered = false;
       doorOpenProgress = 0;
+      integrity = maximumIntegrity;
+      hazardInvulnerabilityRemaining = 0;
       player.x = viewWidth * 0.5;
       player.y = viewHeight * 0.91;
       player.facing = 1;
@@ -255,6 +270,20 @@
     statusValue.textContent = statePresentation.label;
     objectiveValue.textContent = statePresentation.objective;
     controlsValue.textContent = statePresentation.controls;
+    updateIntegrityHud();
+  }
+
+  function updateIntegrityHud() {
+    integrityDisplay.hidden = currentState !== GameState.LEVEL2 && currentState !== GameState.LOSE;
+    integrityMeter.value = integrity;
+    integrityMeter.textContent = `${integrity}%`;
+    integrityMeter.setAttribute("aria-valuetext", `${integrity} percent`);
+    integrityValue.textContent = `${integrity}%`;
+    integrityDisplay.dataset.state = integrity <= 25
+      ? "critical"
+      : integrity <= 50
+        ? "warning"
+        : "healthy";
   }
 
   function isPlaying() {
@@ -406,7 +435,7 @@
     };
   }
 
-  function distanceToSegment(pointX, pointY, start, end) {
+  function closestPointOnSegment(pointX, pointY, start, end) {
     const segmentX = end.x - start.x;
     const segmentY = end.y - start.y;
     const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
@@ -420,35 +449,126 @@
     );
     const nearestX = start.x + projection * segmentX;
     const nearestY = start.y + projection * segmentY;
-    return Math.hypot(pointX - nearestX, pointY - nearestY);
+    return {
+      x: nearestX,
+      y: nearestY,
+      distance: Math.hypot(pointX - nearestX, pointY - nearestY),
+    };
   }
 
-  function isPlayerHitByHazard() {
-    const playerSize = getPlayerSize();
-    const playerRadius = playerSize.width * 0.38;
+  function getEngineerHitbox() {
+    const { width, height } = getPlayerSize();
+    return {
+      left: player.x - width * 0.42,
+      right: player.x + width * 0.42,
+      top: player.y - height * 0.42,
+      bottom: player.y + height * 0.45,
+    };
+  }
+
+  function segmentIntersectsRectangle(start, end, rectangle) {
+    let minimumTime = 0;
+    let maximumTime = 1;
+    const axes = [
+      {
+        origin: start.x,
+        direction: end.x - start.x,
+        minimum: rectangle.left,
+        maximum: rectangle.right,
+      },
+      {
+        origin: start.y,
+        direction: end.y - start.y,
+        minimum: rectangle.top,
+        maximum: rectangle.bottom,
+      },
+    ];
+
+    for (const axis of axes) {
+      if (Math.abs(axis.direction) < 0.000001) {
+        if (axis.origin < axis.minimum || axis.origin > axis.maximum) {
+          return false;
+        }
+        continue;
+      }
+
+      let entry = (axis.minimum - axis.origin) / axis.direction;
+      let exit = (axis.maximum - axis.origin) / axis.direction;
+      if (entry > exit) {
+        [entry, exit] = [exit, entry];
+      }
+      minimumTime = Math.max(minimumTime, entry);
+      maximumTime = Math.min(maximumTime, exit);
+      if (minimumTime > maximumTime) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  function getHazardCollision() {
+    const hitbox = getEngineerHitbox();
     const hazards = getLevelTwoHazards();
 
     for (const pendulum of hazards.pendulums) {
+      const bladeReach = pendulum.bladeThickness / 2;
       if (
-        distanceToSegment(player.x, player.y, pendulum.bladeStart, pendulum.bladeEnd)
-        <= playerRadius + pendulum.bladeThickness / 2
+        segmentIntersectsRectangle(pendulum.bladeStart, pendulum.bladeEnd, {
+          left: hitbox.left - bladeReach,
+          right: hitbox.right + bladeReach,
+          top: hitbox.top - bladeReach,
+          bottom: hitbox.bottom + bladeReach,
+        })
       ) {
-        return true;
+        const closestPoint = closestPointOnSegment(
+          player.x,
+          player.y,
+          pendulum.bladeStart,
+          pendulum.bladeEnd,
+        );
+        return { ...closestPoint, type: "blade", id: pendulum.id };
       }
     }
 
     for (const vent of hazards.steamVents) {
       if (
         vent.status === "active"
-        && Math.abs(player.x - vent.x) <= vent.width * 0.42 + playerSize.width * 0.35
-        && player.y >= vent.topY - playerSize.height / 2
-        && player.y <= vent.baseY + playerSize.height / 2
+        && hitbox.right >= vent.x - vent.width * 0.42
+        && hitbox.left <= vent.x + vent.width * 0.42
+        && hitbox.bottom >= vent.topY
+        && hitbox.top <= vent.baseY
       ) {
-        return true;
+        return { x: vent.x, y: player.y, type: "steam", id: vent.id };
       }
     }
 
-    return false;
+    return null;
+  }
+
+  function applyHazardHit(collision) {
+    integrity = Math.max(0, integrity - hazardIntegrityPenalty);
+    hazardInvulnerabilityRemaining = hazardInvulnerabilityDuration;
+    const offsetX = player.x - collision.x;
+    const offsetY = player.y - collision.y;
+    const distance = Math.hypot(offsetX, offsetY);
+    const fallbackDirection = collision.id === "left" ? 1 : -1;
+    const directionX = distance > 0.001 ? offsetX / distance : fallbackDirection;
+    const directionY = distance > 0.001 ? offsetY / distance : -0.15;
+    const knockbackDistance = Math.max(40, Math.min(80, Math.min(viewWidth, viewHeight) * 0.14));
+
+    player.x += directionX * knockbackDistance;
+    player.y += directionY * knockbackDistance;
+    clampPlayerToArena();
+    player.moving = false;
+    pressedKeys.clear();
+    updateIntegrityHud();
+
+    if (integrity === 0) {
+      transitionTo(GameState.LOSE);
+    } else {
+      playHazardZap();
+    }
   }
 
   function getSynchronizationTargets() {
@@ -678,6 +798,7 @@
   function update(deltaTime) {
     stateElapsed += deltaTime;
     player.moving = false;
+    hazardInvulnerabilityRemaining = Math.max(0, hazardInvulnerabilityRemaining - deltaTime);
 
     if (isPlaying() && !doorTriggered && stateElapsed >= nextMechanicalTick) {
       playMechanicalTick();
@@ -690,12 +811,11 @@
       playBoltUnlock();
     }
 
-    if (
-      currentState === GameState.LEVEL2
-      && !doorTriggered
-      && isPlayerHitByHazard()
-    ) {
-      transitionTo(GameState.LOSE);
+    if (currentState === GameState.LEVEL2 && !doorTriggered && hazardInvulnerabilityRemaining === 0) {
+      const collision = getHazardCollision();
+      if (collision) {
+        applyHazardHit(collision);
+      }
     }
 
     if (doorTriggered && doorOpenProgress < 1) {
@@ -1261,6 +1381,13 @@
     const unit = width / 30;
 
     context.save();
+    if (
+      currentState === GameState.LEVEL2
+      && hazardInvulnerabilityRemaining > 0
+      && Math.floor(hazardInvulnerabilityRemaining * 10) % 2 === 0
+    ) {
+      context.globalAlpha = 0.4;
+    }
     context.translate(x, y);
     context.scale(player.facing, 1);
     context.shadowColor = "rgb(0 0 0 / 70%)";
@@ -1929,6 +2056,8 @@
     getGearMeshes,
     getSynchronizationTargets,
     getHazards: getLevelTwoHazards,
+    getIntegrity: () => integrity,
+    getHazardInvulnerabilityRemaining: () => hazardInvulnerabilityRemaining,
     isSynchronized,
     getDoorOpenProgress: () => doorOpenProgress,
     getTutorialStep: () => getCurrentTutorialStep()?.label ?? null,
