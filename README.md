@@ -26,13 +26,14 @@ blades plus staggered steam vents. Vents glow before firing; contact with a
 blade or an active steam jet knocks the engineer back and costs 25 integrity.
 Brief post-hit protection prevents repeated damage from one collision; four
 hits exhaust the 100-point integrity meter and cause a loss.
-The three gears form a chained external train with **12:8:10** teeth. Turning
-any gear drives the other two at the matching inverse ratios. Align all three
-brass index markers to synchronize the mechanism;
-the HUD confirms the lock and the central pin glows when alignment is reached.
+Level 1 uses a three-gear **12:8:10** external train. Level 2 expands the
+puzzle to five coupled gears with **12:10:8:6:9** teeth. Turning any gear
+drives the rest of its train at the matching inverse ratios; align every
+brass index marker in the active level to synchronize it. The HUD confirms the
+lock and the central pin glows when alignment is reached.
 Aligning Level 1 opens the vault with retracting deadbolts and sliding panels,
 then shows a transition banner before Level 2 begins. The gear train resets for
-Level 2; synchronize it again to open the final door and win.
+Level 2; synchronize all five gears to open the final door and win.
 The browser synthesizes mechanical ticks, gear clicks, and the bolt-unlock cue
 with Web Audio after the first key or canvas interaction. Hazard gameplay can
 trigger its zap effect through `window.clockWorkDoors.playHazardZap()`; entering

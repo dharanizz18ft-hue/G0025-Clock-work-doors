@@ -146,28 +146,56 @@
   let audioUnavailableReported = false;
   let nextMechanicalTick = 0;
   const pressedKeys = new Set();
-  const mechanisms = [
-    { id: "left", toothCount: 12, rotation: 0, xRatio: 0.19, yRatio: 0.79, sizeRatio: 1 },
-    { id: "center", toothCount: 8, rotation: 0, xRatio: 0.5, yRatio: 0.79, sizeRatio: 0.72 },
-    { id: "right", toothCount: 10, rotation: 0, xRatio: 0.81, yRatio: 0.79, sizeRatio: 0.78 },
-  ];
-  const gearMeshes = [
-    { first: "left", second: "center", type: "external" },
-    { first: "center", second: "right", type: "external" },
-  ];
-  const leftSyncAngle = Math.PI / 2;
-  const centerSyncDelta = -leftSyncAngle * mechanisms[0].toothCount / mechanisms[1].toothCount;
-  const centerSyncAngle = normalizeAngle(centerSyncDelta);
-  const synchronizationTargets = [
-    { id: "left", rotation: leftSyncAngle },
-    { id: "center", rotation: centerSyncAngle },
-    {
-      id: "right",
-      rotation: normalizeAngle(
-        -centerSyncDelta * mechanisms[1].toothCount / mechanisms[2].toothCount,
-      ),
-    },
-  ];
+  const levelOnePuzzle = {
+    mechanisms: [
+      { id: "left", toothCount: 12, rotation: 0, xRatio: 0.19, yRatio: 0.79, sizeRatio: 1 },
+      { id: "center", toothCount: 8, rotation: 0, xRatio: 0.5, yRatio: 0.79, sizeRatio: 0.72 },
+      { id: "right", toothCount: 10, rotation: 0, xRatio: 0.81, yRatio: 0.79, sizeRatio: 0.78 },
+    ],
+    gearMeshes: [
+      { first: "left", second: "center", type: "external" },
+      { first: "center", second: "right", type: "external" },
+    ],
+  };
+  const levelTwoPuzzle = {
+    mechanisms: [
+      { id: "left", toothCount: 12, rotation: 0, xRatio: 0.13, yRatio: 0.79, sizeRatio: 0.62 },
+      {
+        id: "inner-left",
+        toothCount: 10,
+        rotation: 0,
+        xRatio: 0.315,
+        yRatio: 0.79,
+        sizeRatio: 0.68,
+      },
+      { id: "center", toothCount: 8, rotation: 0, xRatio: 0.5, yRatio: 0.79, sizeRatio: 0.74 },
+      {
+        id: "inner-right",
+        toothCount: 6,
+        rotation: 0,
+        xRatio: 0.685,
+        yRatio: 0.79,
+        sizeRatio: 0.68,
+      },
+      { id: "right", toothCount: 9, rotation: 0, xRatio: 0.87, yRatio: 0.79, sizeRatio: 0.62 },
+    ],
+    gearMeshes: [
+      { first: "left", second: "inner-left", type: "external" },
+      { first: "inner-left", second: "center", type: "external" },
+      { first: "center", second: "inner-right", type: "external" },
+      { first: "inner-right", second: "right", type: "external" },
+    ],
+  };
+  levelOnePuzzle.synchronizationTargets = createSynchronizationTargets(levelOnePuzzle, Math.PI / 2);
+  levelTwoPuzzle.synchronizationTargets = createSynchronizationTargets(levelTwoPuzzle, Math.PI / 2);
+  const levelPuzzles = {
+    [GameState.LEVEL1]: levelOnePuzzle,
+    [GameState.LEVEL2]: levelTwoPuzzle,
+  };
+  let activePuzzle = levelOnePuzzle;
+  let mechanisms = activePuzzle.mechanisms;
+  let gearMeshes = activePuzzle.gearMeshes;
+  let synchronizationTargets = activePuzzle.synchronizationTargets;
   const levelOneTutorial = [
     {
       label: "TUTORIAL · STEP 1 OF 3",
@@ -209,6 +237,23 @@
     moving: false,
   };
 
+  function activatePuzzle(level) {
+    const puzzle = levelPuzzles[level];
+    if (!puzzle) {
+      throw new Error(`No clockwork puzzle is configured for ${level}.`);
+    }
+    activePuzzle = puzzle;
+    mechanisms = puzzle.mechanisms;
+    gearMeshes = puzzle.gearMeshes;
+    synchronizationTargets = puzzle.synchronizationTargets;
+  }
+
+  function resetPuzzle(puzzle) {
+    for (const mechanism of puzzle.mechanisms) {
+      mechanism.rotation = 0;
+    }
+  }
+
   function transitionTo(nextState) {
     if (!Object.values(GameState).includes(nextState)) {
       throw new Error(`Unknown game state: ${nextState}`);
@@ -222,6 +267,9 @@
     stateElapsed = 0;
     pressedKeys.clear();
     if (nextState === GameState.START) {
+      activatePuzzle(GameState.LEVEL1);
+      resetPuzzle(levelOnePuzzle);
+      resetPuzzle(levelTwoPuzzle);
       doorTriggered = false;
       doorOpenProgress = 0;
       integrity = maximumIntegrity;
@@ -232,11 +280,10 @@
       player.x = viewWidth * 0.4;
       player.y = viewHeight * 0.91;
       player.facing = 1;
-      for (const mechanism of mechanisms) {
-        mechanism.rotation = 0;
-      }
     }
     if (nextState === GameState.LEVEL2) {
+      activatePuzzle(GameState.LEVEL2);
+      resetPuzzle(activePuzzle);
       doorTriggered = false;
       doorOpenProgress = 0;
       integrity = maximumIntegrity;
@@ -244,9 +291,6 @@
       player.x = viewWidth * 0.5;
       player.y = viewHeight * 0.91;
       player.facing = 1;
-      for (const mechanism of mechanisms) {
-        mechanism.rotation = 0;
-      }
     }
     if (nextState === GameState.LEVEL1) {
       tutorialStep = 0;
@@ -355,7 +399,10 @@
   }
 
   function getPendulumLayout() {
-    const centerMechanism = mechanisms[1];
+    const centerMechanism = mechanisms.find((mechanism) => mechanism.id === "center");
+    if (!centerMechanism) {
+      throw new Error("The active clockwork puzzle requires a center mechanism.");
+    }
     const pendulumPivotY = pendulumBlades[0].pivotYRatio;
     const pivotToCenterX = Math.abs(centerMechanism.xRatio - pendulumBlades[0].pivotXRatio);
     const length = Math.hypot(
@@ -746,6 +793,58 @@
 
   function normalizeAngle(angle) {
     return ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  }
+
+  function createSynchronizationTargets(puzzle, rootAngle) {
+    const mechanismById = new Map(
+      puzzle.mechanisms.map((mechanism) => [mechanism.id, mechanism]),
+    );
+    const root = puzzle.mechanisms[0];
+    if (!root) {
+      throw new Error("A clockwork puzzle must contain at least one mechanism.");
+    }
+
+    for (const mesh of puzzle.gearMeshes) {
+      if (!mechanismById.has(mesh.first) || !mechanismById.has(mesh.second)) {
+        throw new Error(`Gear mesh references an unknown mechanism: ${mesh.first}, ${mesh.second}`);
+      }
+    }
+
+    const targetAngles = new Map([[root.id, rootAngle]]);
+    const pending = [root.id];
+    while (pending.length > 0) {
+      const currentId = pending.shift();
+      const current = mechanismById.get(currentId);
+      for (const mesh of puzzle.gearMeshes) {
+        const followerId = mesh.first === currentId
+          ? mesh.second
+          : mesh.second === currentId
+            ? mesh.first
+            : null;
+        if (followerId === null || targetAngles.has(followerId)) {
+          continue;
+        }
+
+        const follower = mechanismById.get(followerId);
+        const ratio = (mesh.type === "external" ? -1 : 1)
+          * current.toothCount
+          / follower.toothCount;
+        targetAngles.set(
+          followerId,
+          targetAngles.get(currentId) * ratio,
+        );
+        pending.push(followerId);
+      }
+    }
+
+    if (targetAngles.size !== puzzle.mechanisms.length) {
+      throw new Error("Every mechanism in a clockwork puzzle must be coupled to the train.");
+    }
+
+    return puzzle.mechanisms.map((mechanism) => ({
+      id: mechanism.id,
+      rotation: normalizeAngle(targetAngles.get(mechanism.id)),
+    }));
   }
 
   function resizeCanvas() {
