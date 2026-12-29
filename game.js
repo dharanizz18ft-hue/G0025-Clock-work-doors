@@ -81,6 +81,15 @@
     { id: "right", toothCount: 10, rotation: 0 },
   ];
   const gearMeshes = [{ first: "left", second: "right", type: "external" }];
+  const synchronizationTargets = [
+    { id: mechanisms[0].id, rotation: Math.PI / 2 },
+    {
+      id: mechanisms[1].id,
+      rotation: normalizeAngle(
+        -(Math.PI / 2) * mechanisms[0].toothCount / mechanisms[1].toothCount,
+      ),
+    },
+  ];
   const player = {
     x: null,
     y: null,
@@ -139,6 +148,23 @@
     });
   }
 
+  function getSynchronizationTargets() {
+    return synchronizationTargets.map((target) => ({ ...target }));
+  }
+
+  function isSynchronized() {
+    const tolerance = (4 * Math.PI) / 180;
+    return synchronizationTargets.every((target) => {
+      const mechanism = mechanisms.find((item) => item.id === target.id);
+      if (!mechanism) {
+        throw new Error(`Sync target references an unknown mechanism: ${target.id}`);
+      }
+
+      const difference = normalizeAngle(mechanism.rotation - target.rotation + Math.PI) - Math.PI;
+      return Math.abs(difference) <= tolerance;
+    });
+  }
+
   function getNearbyMechanism() {
     const playerReach = getPlayerSize().width * 1.1 + 20;
     let nearest = null;
@@ -159,9 +185,11 @@
     if (!isPlaying()) {
       return;
     }
-    const objective = getNearbyMechanism()
-      ? "Nearby gear: Q/E or click"
-      : "Move near a gear to rotate";
+    const objective = isSynchronized()
+      ? "Synchronized! Lock pin engaged"
+      : getNearbyMechanism()
+        ? "Nearby gear: Q/E or click"
+        : "Move near a gear to rotate";
     if (objectiveValue.textContent !== objective) {
       objectiveValue.textContent = objective;
     }
@@ -196,6 +224,7 @@
           + (direction * targetDelta * target.toothCount) / follower.toothCount,
       );
     }
+    updateInteractionHud();
   }
 
   function normalizeAngle(angle) {
@@ -462,7 +491,7 @@
       + Math.max(12, shortSide * 0.032)
       + 8;
     const gearRadius = Math.min(shortSide * 0.095, 64);
-    const y = Math.min(viewHeight - frameInset, viewHeight * 0.79 + gearRadius * 1.65);
+    const y = Math.min(viewHeight - frameInset, viewHeight * 0.79 + gearRadius * 1.35);
 
     context.save();
     context.textAlign = "center";
@@ -503,7 +532,7 @@
     context.restore();
   }
 
-  function drawClockDial(centerX, centerY, radius, elapsed) {
+  function drawClockDial(centerX, centerY, radius, elapsed, synchronized) {
     context.save();
     context.beginPath();
     context.arc(centerX, centerY, radius, 0, Math.PI * 2);
@@ -581,6 +610,24 @@
       context.stroke();
     }
 
+    if (synchronized) {
+      const glow = context.createRadialGradient(
+        centerX,
+        centerY,
+        radius * 0.02,
+        centerX,
+        centerY,
+        radius * 0.24,
+      );
+      glow.addColorStop(0, "rgb(255 235 173 / 90%)");
+      glow.addColorStop(0.35, "rgb(246 183 75 / 42%)");
+      glow.addColorStop(1, "rgb(246 183 75 / 0%)");
+      context.beginPath();
+      context.arc(centerX, centerY, radius * 0.24, 0, Math.PI * 2);
+      context.fillStyle = glow;
+      context.fill();
+    }
+
     const pin = context.createRadialGradient(
       centerX - radius * 0.02,
       centerY - radius * 0.025,
@@ -589,16 +636,27 @@
       centerY,
       radius * 0.075,
     );
-    pin.addColorStop(0, "#fff0bc");
-    pin.addColorStop(0.55, "#c3934e");
-    pin.addColorStop(1, "#39261a");
+    pin.addColorStop(0, synchronized ? "#fffbe1" : "#fff0bc");
+    pin.addColorStop(0.55, synchronized ? "#f5c45e" : "#c3934e");
+    pin.addColorStop(1, synchronized ? "#8f5924" : "#39261a");
     context.beginPath();
     context.arc(centerX, centerY, radius * 0.075, 0, Math.PI * 2);
     context.fillStyle = pin;
+    context.shadowColor = synchronized ? "rgb(255 198 82 / 95%)" : "transparent";
+    context.shadowBlur = synchronized ? radius * 0.22 : 0;
     context.fill();
     context.strokeStyle = "#f0d18a";
     context.lineWidth = Math.max(1, radius * 0.014);
     context.stroke();
+    context.shadowBlur = 0;
+
+    if (synchronized) {
+      context.beginPath();
+      context.arc(centerX, centerY, radius * 0.15, 0, Math.PI * 2);
+      context.strokeStyle = "rgb(255 224 148 / 92%)";
+      context.lineWidth = Math.max(1.5, radius * 0.018);
+      context.stroke();
+    }
 
     drawTargetAlignmentNotch(centerX, centerY, radius, -Math.PI / 3);
     drawTargetAlignmentNotch(centerX, centerY, radius, (Math.PI * 2) / 3);
@@ -977,6 +1035,7 @@
 
     for (const mechanism of getMechanismLayout()) {
       const isNearby = nearbyMechanism?.id === mechanism.id;
+      const syncTarget = synchronizationTargets.find((target) => target.id === mechanism.id);
       drawToothedGear(
         mechanism.x,
         mechanism.y,
@@ -985,13 +1044,21 @@
         mechanism.rotation,
         isNearby,
       );
+      if (syncTarget) {
+        drawTargetAlignmentNotch(
+          mechanism.x,
+          mechanism.y,
+          mechanism.radius,
+          syncTarget.rotation,
+        );
+      }
       if (isNearby) {
         drawMechanismHint(mechanism);
       }
     }
     drawGearMeshIndicator();
     drawVaultDoor(centerX, centerY, vaultRadius);
-    drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed);
+    drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed, isSynchronized());
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
     drawEngineer();
@@ -1084,6 +1151,8 @@
     getArenaBounds,
     getMechanisms: getMechanismLayout,
     getGearMeshes,
+    getSynchronizationTargets,
+    isSynchronized,
     getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
     transitionTo,
   });
