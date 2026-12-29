@@ -412,10 +412,6 @@ body {
   min-width: 0;
 }
 
-.integrity-display[hidden] {
-  display: none;
-}
-
 .integrity-display .hud-label {
   margin: 0 0 0.2rem;
 }
