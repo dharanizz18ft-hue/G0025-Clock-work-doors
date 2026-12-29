@@ -265,6 +265,34 @@
     context.restore();
   }
 
+  function drawTargetAlignmentNotch(centerX, centerY, radius, angle) {
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(angle);
+    context.shadowColor = "rgb(238 179 82 / 85%)";
+    context.shadowBlur = radius * 0.1;
+    context.beginPath();
+    context.moveTo(radius * 0.86, 0);
+    context.lineTo(radius * 1.09, -radius * 0.075);
+    context.lineTo(radius * 1.17, 0);
+    context.lineTo(radius * 1.09, radius * 0.075);
+    context.closePath();
+    context.fillStyle = "#d4a253";
+    context.fill();
+    context.strokeStyle = "#f4d28c";
+    context.lineWidth = Math.max(1, radius * 0.018);
+    context.stroke();
+
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.moveTo(radius * 0.92, 0);
+    context.lineTo(radius * 1.1, 0);
+    context.strokeStyle = "#713b2c";
+    context.lineWidth = Math.max(1, radius * 0.02);
+    context.stroke();
+    context.restore();
+  }
+
   function drawClockDial(centerX, centerY, radius, elapsed) {
     context.save();
     context.beginPath();
@@ -361,6 +389,9 @@
     context.strokeStyle = "#f0d18a";
     context.lineWidth = Math.max(1, radius * 0.014);
     context.stroke();
+
+    drawTargetAlignmentNotch(centerX, centerY, radius, -Math.PI / 3);
+    drawTargetAlignmentNotch(centerX, centerY, radius, (Math.PI * 2) / 3);
     context.restore();
   }
 
