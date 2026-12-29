@@ -96,16 +96,24 @@
   let nextMechanicalTick = 0;
   const pressedKeys = new Set();
   const mechanisms = [
-    { id: "left", toothCount: 12, rotation: 0 },
-    { id: "right", toothCount: 10, rotation: 0 },
+    { id: "left", toothCount: 12, rotation: 0, xRatio: 0.19, yRatio: 0.79, sizeRatio: 1 },
+    { id: "center", toothCount: 8, rotation: 0, xRatio: 0.5, yRatio: 0.79, sizeRatio: 0.72 },
+    { id: "right", toothCount: 10, rotation: 0, xRatio: 0.81, yRatio: 0.79, sizeRatio: 0.78 },
   ];
-  const gearMeshes = [{ first: "left", second: "right", type: "external" }];
+  const gearMeshes = [
+    { first: "left", second: "center", type: "external" },
+    { first: "center", second: "right", type: "external" },
+  ];
+  const leftSyncAngle = Math.PI / 2;
+  const centerSyncDelta = -leftSyncAngle * mechanisms[0].toothCount / mechanisms[1].toothCount;
+  const centerSyncAngle = normalizeAngle(centerSyncDelta);
   const synchronizationTargets = [
-    { id: mechanisms[0].id, rotation: Math.PI / 2 },
+    { id: "left", rotation: leftSyncAngle },
+    { id: "center", rotation: centerSyncAngle },
     {
-      id: mechanisms[1].id,
+      id: "right",
       rotation: normalizeAngle(
-        -(Math.PI / 2) * mechanisms[0].toothCount / mechanisms[1].toothCount,
+        -centerSyncDelta * mechanisms[1].toothCount / mechanisms[2].toothCount,
       ),
     },
   ];
@@ -118,19 +126,27 @@
     },
     {
       label: "TUTORIAL · STEP 2 OF 3",
-      message: "Turn it once with Q/E or click. Watch the linked gear move.",
-      highlightedMechanisms: ["left", "right"],
-      hints: { left: "TURN WITH Q / E", right: "LINKED GEAR" },
+      message: "Turn it once with Q/E or click. Watch the other gears move.",
+      highlightedMechanisms: ["left", "center", "right"],
+      hints: {
+        left: "TURN WITH Q / E",
+        center: "MESHED GEAR",
+        right: "MESHED GEAR",
+      },
     },
     {
       label: "TUTORIAL · STEP 3 OF 3",
-      message: "Turn either nearby gear until both brass index markers align.",
-      highlightedMechanisms: ["left", "right"],
-      hints: { left: "ALIGN MARKS", right: "ALIGN MARKS" },
+      message: "Turn any nearby gear until all three brass index markers align.",
+      highlightedMechanisms: ["left", "center", "right"],
+      hints: {
+        left: "ALIGN MARKS",
+        center: "ALIGN MARKS",
+        right: "ALIGN MARKS",
+      },
     },
     {
       label: "TUTORIAL COMPLETE",
-      message: "Both gears are aligned. Watch the deadbolts retract and the door open.",
+      message: "All three gears are aligned. Watch the deadbolts retract and the door open.",
       highlightedMechanisms: [],
       hints: {},
     },
@@ -160,8 +176,8 @@
       nextMechanicalTick = 0;
       tutorialStep = -1;
       tutorialHasRotated = false;
-      player.x = viewWidth / 2;
-      player.y = viewHeight * 0.82;
+      player.x = viewWidth * 0.4;
+      player.y = viewHeight * 0.91;
       player.facing = 1;
       for (const mechanism of mechanisms) {
         mechanism.rotation = 0;
@@ -236,11 +252,11 @@
 
   function getMechanismLayout() {
     const gearRadius = Math.min(Math.min(viewWidth, viewHeight) * 0.095, 64);
-    return mechanisms.map((mechanism, index) => ({
+    return mechanisms.map((mechanism) => ({
       ...mechanism,
-      x: viewWidth * (index === 0 ? 0.19 : 0.81),
-      y: viewHeight * 0.79,
-      radius: gearRadius * (index === 0 ? 1 : 0.78),
+      x: viewWidth * mechanism.xRatio,
+      y: viewHeight * mechanism.yRatio,
+      radius: gearRadius * mechanism.sizeRatio,
     }));
   }
 
@@ -319,26 +335,38 @@
 
     const targetDelta = (direction * Math.PI * 2) / target.toothCount;
     target.rotation = normalizeAngle(target.rotation + targetDelta);
+    const pending = [{ id: target.id, delta: targetDelta }];
+    const visited = new Set([target.id]);
 
-    for (const mesh of gearMeshes) {
-      const followerId = mesh.first === target.id
-        ? mesh.second
-        : mesh.second === target.id
-          ? mesh.first
-          : null;
-      if (followerId === null) {
-        continue;
+    while (pending.length > 0) {
+      const current = pending.shift();
+      const currentGear = mechanisms.find((item) => item.id === current.id);
+      if (!currentGear) {
+        throw new Error(`Gear mesh references an unknown mechanism: ${current.id}`);
       }
 
-      const follower = mechanisms.find((item) => item.id === followerId);
-      if (!follower) {
-        throw new Error(`Gear mesh references an unknown mechanism: ${followerId}`);
+      for (const mesh of gearMeshes) {
+        const followerId = mesh.first === current.id
+          ? mesh.second
+          : mesh.second === current.id
+            ? mesh.first
+            : null;
+        if (followerId === null || visited.has(followerId)) {
+          continue;
+        }
+
+        const follower = mechanisms.find((item) => item.id === followerId);
+        if (!follower) {
+          throw new Error(`Gear mesh references an unknown mechanism: ${followerId}`);
+        }
+        const meshDirection = mesh.type === "external" ? -1 : 1;
+        const followerDelta = (
+          meshDirection * current.delta * currentGear.toothCount
+        ) / follower.toothCount;
+        follower.rotation = normalizeAngle(follower.rotation + followerDelta);
+        visited.add(followerId);
+        pending.push({ id: followerId, delta: followerDelta });
       }
-      const direction = mesh.type === "external" ? -1 : 1;
-      follower.rotation = normalizeAngle(
-        follower.rotation
-          + (direction * targetDelta * target.toothCount) / follower.toothCount,
-      );
     }
     if (currentState === GameState.LEVEL1 && tutorialStep === 1 && target.id === "left") {
       tutorialHasRotated = true;
@@ -430,8 +458,8 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
     if (player.x === null || player.y === null) {
-      player.x = viewWidth / 2;
-      player.y = viewHeight * 0.82;
+      player.x = viewWidth * 0.4;
+      player.y = viewHeight * 0.91;
     }
     clampPlayerToArena();
     updateTutorial();
@@ -693,15 +721,12 @@
   }
 
   function drawGearMeshIndicator() {
-    const mesh = getGearMeshes()[0];
-    const first = mechanisms.find((mechanism) => mechanism.id === mesh.first);
-    const second = mechanisms.find((mechanism) => mechanism.id === mesh.second);
     const shortSide = Math.min(viewWidth, viewHeight);
     const frameInset = Math.max(10, shortSide * 0.025)
       + Math.max(12, shortSide * 0.032)
       + 8;
-    const gearRadius = Math.min(shortSide * 0.095, 64);
-    const y = Math.min(viewHeight - frameInset, viewHeight * 0.79 + gearRadius * 1.35);
+    const largestGearRadius = Math.max(...getMechanismLayout().map((mechanism) => mechanism.radius));
+    const y = Math.min(viewHeight - frameInset, viewHeight * 0.79 + largestGearRadius * 1.35);
 
     context.save();
     context.textAlign = "center";
@@ -710,7 +735,11 @@
     context.shadowColor = "rgb(0 0 0 / 80%)";
     context.shadowBlur = 4;
     context.fillStyle = "rgb(238 208 138 / 78%)";
-    context.fillText(`GEAR MESH  ${first.toothCount} : ${second.toothCount}`, viewWidth / 2, y);
+    context.fillText(
+      `GEAR TRAIN  ${mechanisms.map((mechanism) => mechanism.toothCount).join(" : ")}`,
+      viewWidth / 2,
+      y,
+    );
     context.restore();
   }
 
@@ -1371,6 +1400,10 @@
     const nearbyMechanism = canInteract() ? getNearbyMechanism() : null;
     const tutorial = getCurrentTutorialStep();
 
+    drawVaultDoor(centerX, centerY, vaultRadius);
+    drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed, isSynchronized());
+    drawFinalDoor(centerX, centerY, vaultRadius);
+
     for (const mechanism of getMechanismLayout()) {
       const isNearby = nearbyMechanism?.id === mechanism.id;
       const syncTarget = synchronizationTargets.find((target) => target.id === mechanism.id);
@@ -1399,9 +1432,6 @@
       }
     }
     drawGearMeshIndicator();
-    drawVaultDoor(centerX, centerY, vaultRadius);
-    drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed, isSynchronized());
-    drawFinalDoor(centerX, centerY, vaultRadius);
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
     drawEngineer();

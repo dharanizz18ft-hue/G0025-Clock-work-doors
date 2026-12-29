@@ -22,9 +22,9 @@ keys**; movement is bounded by the arena frame. Get close to a gear to rotate
 it one tooth with **Q** or **E**, or click the nearby gear.
 Level 1 includes a three-step tutorial with highlighted gear targets; Level 2
 keeps the same controls without tutorial prompts.
-The two gears are externally meshed at a **12:10** tooth ratio, so turning
-either gear drives the other in the opposite direction at the matching ratio.
-Align both gears with their brass index markers to synchronize the mechanism;
+The three gears form a chained external train with **12:8:10** teeth. Turning
+any gear drives the other two at the matching inverse ratios. Align all three
+brass index markers to synchronize the mechanism;
 the HUD confirms the lock and the central pin glows when alignment is reached.
 Synchronization releases the final door: its deadbolts retract and the two
 clockwork panels slide apart before the win screen appears.
