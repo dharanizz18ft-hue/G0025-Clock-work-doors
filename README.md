@@ -2,6 +2,7 @@
 
 A 2D game project built with Godot 4. The repository currently contains the
 initial project setup and an empty main scene; gameplay is not implemented yet.
+It also includes a standalone HTML canvas and HUD shell for the browser UI.
 
 ## Requirements
 
@@ -18,3 +19,4 @@ initial project setup and an empty main scene; gameplay is not implemented yet.
 
 - `project.godot` - Godot project settings and main-scene entry point.
 - `scenes/main.tscn` - Empty 2D root scene for future game development.
+- `index.html` - Single-canvas browser shell with placeholder HUD regions.
