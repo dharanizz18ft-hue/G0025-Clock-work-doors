@@ -148,6 +148,34 @@ body {
   text-align: right;
 }
 
+.tutorial-callout {
+  position: absolute;
+  top: 7rem;
+  left: clamp(1rem, 2.5vw, 2rem);
+  display: grid;
+  gap: 0.25rem;
+  width: min(20rem, calc(100% - 2rem));
+  padding: 0.55rem 0.85rem;
+  border-color: rgb(238 208 138 / 82%);
+  background:
+    linear-gradient(135deg, rgb(91 54 31 / 96%), rgb(29 20 16 / 97%) 65%),
+    var(--mahogany);
+  box-shadow:
+    inset 0 0 0 2px rgb(34 17 12 / 82%),
+    0 0 1.25rem rgb(200 155 82 / 22%);
+  text-align: left;
+}
+
+.tutorial-callout[hidden] {
+  display: none;
+}
+
+#tutorial-message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
 @media (max-width: 600px) {
   .hud {
     grid-template-columns: 1fr 1fr;
@@ -175,5 +203,14 @@ body {
   #hud-controls {
     grid-column: 2;
     grid-row: 1;
+  }
+
+  .tutorial-callout {
+    top: 9.5rem;
+    left: 50%;
+    width: calc(100% - 1.5rem);
+    padding: 0.55rem 0.7rem;
+    text-align: center;
+    transform: translateX(-50%);
   }
 }

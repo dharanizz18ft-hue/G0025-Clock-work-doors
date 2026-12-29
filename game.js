@@ -66,8 +66,18 @@
   const statusValue = document.getElementById("status-value");
   const objectiveValue = document.getElementById("objective-value");
   const controlsValue = document.getElementById("controls-value");
-  if (!statusValue || !objectiveValue || !controlsValue) {
-    throw new Error("One or more HUD value elements are missing.");
+  const tutorialCallout = document.getElementById("tutorial-callout");
+  const tutorialStepLabel = document.getElementById("tutorial-step-label");
+  const tutorialMessage = document.getElementById("tutorial-message");
+  if (
+    !statusValue
+    || !objectiveValue
+    || !controlsValue
+    || !tutorialCallout
+    || !tutorialStepLabel
+    || !tutorialMessage
+  ) {
+    throw new Error("One or more HUD or tutorial elements are missing.");
   }
 
   let currentState = GameState.START;
@@ -77,6 +87,8 @@
   let viewHeight = 0;
   let doorTriggered = false;
   let doorOpenProgress = 0;
+  let tutorialStep = -1;
+  let tutorialHasRotated = false;
   const doorOpenDuration = 2.8;
   let audioContext = null;
   let audioResumePending = false;
@@ -95,6 +107,32 @@
       rotation: normalizeAngle(
         -(Math.PI / 2) * mechanisms[0].toothCount / mechanisms[1].toothCount,
       ),
+    },
+  ];
+  const levelOneTutorial = [
+    {
+      label: "TUTORIAL · STEP 1 OF 3",
+      message: "Move to the glowing left gear with WASD or the arrow keys.",
+      highlightedMechanisms: ["left"],
+      hints: { left: "MOVE CLOSER" },
+    },
+    {
+      label: "TUTORIAL · STEP 2 OF 3",
+      message: "Turn it once with Q/E or click. Watch the linked gear move.",
+      highlightedMechanisms: ["left", "right"],
+      hints: { left: "TURN WITH Q / E", right: "LINKED GEAR" },
+    },
+    {
+      label: "TUTORIAL · STEP 3 OF 3",
+      message: "Turn either nearby gear until both brass index markers align.",
+      highlightedMechanisms: ["left", "right"],
+      hints: { left: "ALIGN MARKS", right: "ALIGN MARKS" },
+    },
+    {
+      label: "TUTORIAL COMPLETE",
+      message: "Both gears are aligned. Watch the deadbolts retract and the door open.",
+      highlightedMechanisms: [],
+      hints: {},
     },
   ];
   const player = {
@@ -120,9 +158,21 @@
       doorTriggered = false;
       doorOpenProgress = 0;
       nextMechanicalTick = 0;
+      tutorialStep = -1;
+      tutorialHasRotated = false;
+      player.x = viewWidth / 2;
+      player.y = viewHeight * 0.82;
+      player.facing = 1;
       for (const mechanism of mechanisms) {
         mechanism.rotation = 0;
       }
+    }
+    if (nextState === GameState.LEVEL1) {
+      tutorialStep = 0;
+      tutorialHasRotated = false;
+    } else if (nextState !== GameState.START) {
+      tutorialStep = -1;
+      tutorialHasRotated = false;
     }
     if (nextState === GameState.LEVEL1 || nextState === GameState.LEVEL2) {
       nextMechanicalTick = 0;
@@ -131,6 +181,7 @@
       playHazardZap();
     }
     updateHud();
+    updateTutorial();
   }
 
   function updateHud() {
@@ -146,6 +197,41 @@
 
   function canInteract() {
     return isPlaying() && !doorTriggered;
+  }
+
+  function getCurrentTutorialStep() {
+    return currentState === GameState.LEVEL1 && tutorialStep >= 0
+      ? levelOneTutorial[tutorialStep]
+      : null;
+  }
+
+  function updateTutorialPanel() {
+    const step = getCurrentTutorialStep();
+    const hidden = step === null;
+    if (tutorialCallout.hidden !== hidden) {
+      tutorialCallout.hidden = hidden;
+    }
+    if (step) {
+      if (tutorialStepLabel.textContent !== step.label) {
+        tutorialStepLabel.textContent = step.label;
+      }
+      if (tutorialMessage.textContent !== step.message) {
+        tutorialMessage.textContent = step.message;
+      }
+    }
+  }
+
+  function updateTutorial() {
+    if (currentState === GameState.LEVEL1) {
+      if (tutorialStep === 0 && getNearbyMechanism()?.id === "left") {
+        tutorialStep = 1;
+      } else if (tutorialStep === 1 && tutorialHasRotated) {
+        tutorialStep = 2;
+      } else if (tutorialStep === 2 && isSynchronized()) {
+        tutorialStep = 3;
+      }
+    }
+    updateTutorialPanel();
   }
 
   function getMechanismLayout() {
@@ -254,7 +340,11 @@
           + (direction * targetDelta * target.toothCount) / follower.toothCount,
       );
     }
+    if (currentState === GameState.LEVEL1 && tutorialStep === 1 && target.id === "left") {
+      tutorialHasRotated = true;
+    }
     playGearClick();
+    updateTutorial();
     updateInteractionHud();
   }
 
@@ -344,6 +434,7 @@
       player.y = viewHeight * 0.82;
     }
     clampPlayerToArena();
+    updateTutorial();
     updateInteractionHud();
   }
 
@@ -405,6 +496,7 @@
         if (!doorTriggered) {
           updatePlayer(deltaTime);
         }
+        updateTutorial();
         updateInteractionHud();
         break;
       case GameState.WIN:
@@ -585,7 +677,7 @@
     context.restore();
   }
 
-  function drawMechanismHint(mechanism) {
+  function drawMechanismHint(mechanism, label = "Q  /  E  /  CLICK") {
     const width = Math.min(98, mechanism.radius * 1.8);
     const y = mechanism.y - mechanism.radius * 1.35;
 
@@ -596,7 +688,7 @@
     context.shadowColor = "rgb(0 0 0 / 80%)";
     context.shadowBlur = 4;
     context.fillStyle = "#f0d18a";
-    context.fillText("Q  /  E  /  CLICK", mechanism.x, y, width);
+    context.fillText(label, mechanism.x, y, width);
     context.restore();
   }
 
@@ -1277,17 +1369,20 @@
     const centerY = viewHeight / 2;
     const vaultRadius = Math.min(viewWidth * 0.36, viewHeight * 0.38);
     const nearbyMechanism = canInteract() ? getNearbyMechanism() : null;
+    const tutorial = getCurrentTutorialStep();
 
     for (const mechanism of getMechanismLayout()) {
       const isNearby = nearbyMechanism?.id === mechanism.id;
       const syncTarget = synchronizationTargets.find((target) => target.id === mechanism.id);
+      const tutorialHint = tutorial?.hints[mechanism.id];
+      const isHighlighted = isNearby || tutorial?.highlightedMechanisms.includes(mechanism.id);
       drawToothedGear(
         mechanism.x,
         mechanism.y,
         mechanism.radius,
         mechanism.toothCount,
         mechanism.rotation,
-        isNearby,
+        isHighlighted,
       );
       if (syncTarget) {
         drawTargetAlignmentNotch(
@@ -1297,7 +1392,9 @@
           syncTarget.rotation,
         );
       }
-      if (isNearby) {
+      if (tutorialHint) {
+        drawMechanismHint(mechanism, tutorialHint);
+      } else if (isNearby) {
         drawMechanismHint(mechanism);
       }
     }
@@ -1402,6 +1499,7 @@
     getSynchronizationTargets,
     isSynchronized,
     getDoorOpenProgress: () => doorOpenProgress,
+    getTutorialStep: () => getCurrentTutorialStep()?.label ?? null,
     getAudioState: () => audioContext?.state ?? "not-initialized",
     playHazardZap,
     getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
