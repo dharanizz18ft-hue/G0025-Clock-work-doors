@@ -25,14 +25,14 @@
     },
     [GameState.LEVEL1]: {
       label: "Level 1",
-      objective: "Gameplay setup in progress",
+      objective: "Move near a gear to rotate",
       controls: "WASD / Arrows",
       title: "LEVEL 1",
       subtitle: "The clock tower awaits",
     },
     [GameState.LEVEL2]: {
       label: "Level 2",
-      objective: "Gameplay setup in progress",
+      objective: "Move near a gear to rotate",
       controls: "WASD / Arrows",
       title: "LEVEL 2",
       subtitle: "The clock tower awaits",
@@ -76,6 +76,10 @@
   let viewWidth = 0;
   let viewHeight = 0;
   const pressedKeys = new Set();
+  const mechanisms = [
+    { id: "left", toothCount: 12, rotation: 0 },
+    { id: "right", toothCount: 10, rotation: 0 },
+  ];
   const player = {
     x: null,
     y: null,
@@ -105,6 +109,59 @@
     controlsValue.textContent = statePresentation.controls;
   }
 
+  function isPlaying() {
+    return currentState === GameState.LEVEL1 || currentState === GameState.LEVEL2;
+  }
+
+  function getMechanismLayout() {
+    const gearRadius = Math.min(Math.min(viewWidth, viewHeight) * 0.095, 64);
+    return mechanisms.map((mechanism, index) => ({
+      ...mechanism,
+      x: viewWidth * (index === 0 ? 0.19 : 0.81),
+      y: viewHeight * 0.79,
+      radius: gearRadius * (index === 0 ? 1 : 0.78),
+    }));
+  }
+
+  function getNearbyMechanism() {
+    const playerReach = getPlayerSize().width * 1.1 + 20;
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    for (const mechanism of getMechanismLayout()) {
+      const distance = Math.hypot(player.x - mechanism.x, player.y - mechanism.y);
+      if (distance <= mechanism.radius + playerReach && distance < nearestDistance) {
+        nearest = mechanism;
+        nearestDistance = distance;
+      }
+    }
+
+    return nearest;
+  }
+
+  function updateInteractionHud() {
+    if (!isPlaying()) {
+      return;
+    }
+    const objective = getNearbyMechanism()
+      ? "Nearby gear: Q/E or click"
+      : "Move near a gear to rotate";
+    if (objectiveValue.textContent !== objective) {
+      objectiveValue.textContent = objective;
+    }
+  }
+
+  function rotateMechanism(mechanism, direction) {
+    const target = mechanisms.find((item) => item.id === mechanism.id);
+    if (!target) {
+      throw new Error(`Unknown clockwork mechanism: ${mechanism.id}`);
+    }
+
+    target.rotation = (
+      target.rotation + (direction * Math.PI * 2) / target.toothCount + Math.PI * 2
+    ) % (Math.PI * 2);
+  }
+
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -120,6 +177,7 @@
       player.y = viewHeight * 0.82;
     }
     clampPlayerToArena();
+    updateInteractionHud();
   }
 
   function getPlayerSize() {
@@ -160,6 +218,7 @@
       case GameState.LEVEL1:
       case GameState.LEVEL2:
         updatePlayer(deltaTime);
+        updateInteractionHud();
         break;
       case GameState.WIN:
       case GameState.LOSE:
@@ -232,15 +291,15 @@
     context.stroke();
   }
 
-  function drawToothedGear(centerX, centerY, radius, toothCount, rotation) {
+  function drawToothedGear(centerX, centerY, radius, toothCount, rotation, isNearby) {
     const rootRadius = radius * 0.82;
     const toothAngle = (Math.PI * 2) / toothCount;
 
     context.save();
     context.translate(centerX, centerY);
     context.rotate(rotation);
-    context.shadowColor = "rgb(0 0 0 / 75%)";
-    context.shadowBlur = radius * 0.18;
+    context.shadowColor = isNearby ? "rgb(238 179 82 / 90%)" : "rgb(0 0 0 / 75%)";
+    context.shadowBlur = radius * (isNearby ? 0.38 : 0.18);
     context.beginPath();
 
     for (let tooth = 0; tooth < toothCount; tooth += 1) {
@@ -329,6 +388,28 @@
     context.strokeStyle = "rgb(241 211 141 / 75%)";
     context.lineWidth = Math.max(1, radius * 0.018);
     context.stroke();
+    if (isNearby) {
+      context.beginPath();
+      context.arc(0, 0, radius * 1.19, 0, Math.PI * 2);
+      context.strokeStyle = "#f0d18a";
+      context.lineWidth = Math.max(1.5, radius * 0.035);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawMechanismHint(mechanism) {
+    const width = Math.min(98, mechanism.radius * 1.8);
+    const y = mechanism.y - mechanism.radius * 1.35;
+
+    context.save();
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "700 10px 'Segoe UI', sans-serif";
+    context.shadowColor = "rgb(0 0 0 / 80%)";
+    context.shadowBlur = 4;
+    context.fillStyle = "#f0d18a";
+    context.fillText("Q  /  E  /  CLICK", mechanism.x, y, width);
     context.restore();
   }
 
@@ -830,22 +911,22 @@
     const centerX = viewWidth / 2;
     const centerY = viewHeight / 2;
     const vaultRadius = Math.min(viewWidth * 0.36, viewHeight * 0.38);
-    const gearRadius = Math.min(Math.min(viewWidth, viewHeight) * 0.095, 64);
+    const nearbyMechanism = isPlaying() ? getNearbyMechanism() : null;
 
-    drawToothedGear(
-      viewWidth * 0.19,
-      viewHeight * 0.79,
-      gearRadius,
-      12,
-      stateElapsed * 0.12,
-    );
-    drawToothedGear(
-      viewWidth * 0.81,
-      viewHeight * 0.79,
-      gearRadius * 0.78,
-      10,
-      -stateElapsed * 0.15,
-    );
+    for (const mechanism of getMechanismLayout()) {
+      const isNearby = nearbyMechanism?.id === mechanism.id;
+      drawToothedGear(
+        mechanism.x,
+        mechanism.y,
+        mechanism.radius,
+        mechanism.toothCount,
+        mechanism.rotation,
+        isNearby,
+      );
+      if (isNearby) {
+        drawMechanismHint(mechanism);
+      }
+    }
     drawVaultDoor(centerX, centerY, vaultRadius);
     drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed);
     drawRivetedFrame();
@@ -866,6 +947,7 @@
 
   function handleKeyDown(event) {
     const isStartKey = event.code === "Enter" || event.code === "Space";
+    const isRotationKey = event.code === "KeyQ" || event.code === "KeyE";
     const isMovementKey = [
       "ArrowUp",
       "ArrowDown",
@@ -877,7 +959,17 @@
       "KeyD",
     ].includes(event.code);
 
-    if (isMovementKey && (currentState === GameState.LEVEL1 || currentState === GameState.LEVEL2)) {
+    if (isRotationKey && isPlaying()) {
+      event.preventDefault();
+      if (!event.repeat) {
+        const nearbyMechanism = getNearbyMechanism();
+        if (nearbyMechanism) {
+          rotateMechanism(nearbyMechanism, event.code === "KeyQ" ? -1 : 1);
+        }
+      }
+      return;
+    }
+    if (isMovementKey && isPlaying()) {
       event.preventDefault();
       pressedKeys.add(event.code);
       return;
@@ -895,6 +987,23 @@
     }
   }
 
+  function handleCanvasClick(event) {
+    if (!isPlaying() || event.button !== 0) {
+      return;
+    }
+
+    const bounds = canvas.getBoundingClientRect();
+    const clickX = event.clientX - bounds.left;
+    const clickY = event.clientY - bounds.top;
+    const clickedMechanism = getMechanismLayout().find((mechanism) => (
+      Math.hypot(clickX - mechanism.x, clickY - mechanism.y) <= mechanism.radius + 12
+    ));
+
+    if (clickedMechanism && getNearbyMechanism()?.id === clickedMechanism.id) {
+      rotateMechanism(clickedMechanism, 1);
+    }
+  }
+
   function handleKeyUp(event) {
     pressedKeys.delete(event.code);
   }
@@ -903,12 +1012,15 @@
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", () => pressedKeys.clear());
+  canvas.addEventListener("click", handleCanvasClick);
   window.clockWorkDoors = Object.freeze({
     states: GameState,
     getState: () => currentState,
     getStateElapsed: () => stateElapsed,
     getPlayerPosition: () => ({ x: player.x, y: player.y }),
     getArenaBounds,
+    getMechanisms: getMechanismLayout,
+    getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
     transitionTo,
   });
 
