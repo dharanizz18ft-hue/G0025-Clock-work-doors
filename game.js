@@ -26,14 +26,14 @@
     [GameState.LEVEL1]: {
       label: "Level 1",
       objective: "Gameplay setup in progress",
-      controls: "Controls TBD",
+      controls: "WASD / Arrows",
       title: "LEVEL 1",
       subtitle: "The clock tower awaits",
     },
     [GameState.LEVEL2]: {
       label: "Level 2",
       objective: "Gameplay setup in progress",
-      controls: "Controls TBD",
+      controls: "WASD / Arrows",
       title: "LEVEL 2",
       subtitle: "The clock tower awaits",
     },
@@ -75,6 +75,13 @@
   let stateElapsed = 0;
   let viewWidth = 0;
   let viewHeight = 0;
+  const pressedKeys = new Set();
+  const player = {
+    x: null,
+    y: null,
+    facing: 1,
+    moving: false,
+  };
 
   function transitionTo(nextState) {
     if (!Object.values(GameState).includes(nextState)) {
@@ -87,6 +94,7 @@
 
     currentState = nextState;
     stateElapsed = 0;
+    pressedKeys.clear();
     updateHud();
   }
 
@@ -106,21 +114,80 @@
     canvas.width = Math.max(1, Math.round(viewWidth * pixelRatio));
     canvas.height = Math.max(1, Math.round(viewHeight * pixelRatio));
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    if (player.x === null || player.y === null) {
+      player.x = viewWidth / 2;
+      player.y = viewHeight * 0.82;
+    }
+    clampPlayerToArena();
+  }
+
+  function getPlayerSize() {
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const width = Math.max(20, Math.min(36, shortSide * 0.055));
+    return { width, height: width * 1.38 };
+  }
+
+  function getArenaBounds() {
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const margin = Math.max(10, shortSide * 0.025);
+    const frameWidth = Math.max(12, shortSide * 0.032);
+    const playerSize = getPlayerSize();
+    const insetX = margin + frameWidth + playerSize.width / 2;
+    const insetY = margin + frameWidth + playerSize.height / 2;
+
+    return {
+      minX: insetX,
+      maxX: Math.max(insetX, viewWidth - insetX),
+      minY: insetY,
+      maxY: Math.max(insetY, viewHeight - insetY),
+    };
+  }
+
+  function clampPlayerToArena() {
+    const bounds = getArenaBounds();
+    player.x = Math.max(bounds.minX, Math.min(bounds.maxX, player.x));
+    player.y = Math.max(bounds.minY, Math.min(bounds.maxY, player.y));
   }
 
   function update(deltaTime) {
     stateElapsed += deltaTime;
+    player.moving = false;
 
     switch (currentState) {
       case GameState.START:
+        break;
       case GameState.LEVEL1:
       case GameState.LEVEL2:
+        updatePlayer(deltaTime);
+        break;
       case GameState.WIN:
       case GameState.LOSE:
         break;
       default:
         throw new Error(`Cannot update unknown game state: ${currentState}`);
     }
+  }
+
+  function updatePlayer(deltaTime) {
+    const horizontal = Number(pressedKeys.has("ArrowRight") || pressedKeys.has("KeyD"))
+      - Number(pressedKeys.has("ArrowLeft") || pressedKeys.has("KeyA"));
+    const vertical = Number(pressedKeys.has("ArrowDown") || pressedKeys.has("KeyS"))
+      - Number(pressedKeys.has("ArrowUp") || pressedKeys.has("KeyW"));
+    const magnitude = Math.hypot(horizontal, vertical);
+
+    if (magnitude === 0) {
+      return;
+    }
+
+    const speed = Math.min(viewWidth, viewHeight) * 0.42;
+    player.x += (horizontal / magnitude) * speed * deltaTime;
+    player.y += (vertical / magnitude) * speed * deltaTime;
+    player.moving = true;
+    if (horizontal !== 0) {
+      player.facing = Math.sign(horizontal);
+    }
+    clampPlayerToArena();
   }
 
   function traceBeveledRect(x, y, width, height, bevel) {
@@ -395,6 +462,127 @@
     context.restore();
   }
 
+  function drawEngineer() {
+    const { width, height } = getPlayerSize();
+    const bob = player.moving ? Math.sin(stateElapsed * 15) * height * 0.025 : 0;
+    const x = player.x;
+    const y = player.y + bob;
+    const unit = width / 30;
+
+    context.save();
+    context.translate(x, y);
+    context.scale(player.facing, 1);
+    context.shadowColor = "rgb(0 0 0 / 70%)";
+    context.shadowBlur = height * 0.16;
+    context.shadowOffsetY = height * 0.05;
+
+    context.beginPath();
+    context.ellipse(0, height * 0.46, width * 0.39, height * 0.09, 0, 0, Math.PI * 2);
+    context.fillStyle = "rgb(0 0 0 / 55%)";
+    context.fill();
+    context.shadowBlur = 0;
+    context.shadowOffsetY = 0;
+
+    const pack = context.createLinearGradient(-width * 0.46, 0, -width * 0.12, 0);
+    pack.addColorStop(0, "#34261b");
+    pack.addColorStop(0.5, "#a26b37");
+    pack.addColorStop(1, "#422b1c");
+    context.fillStyle = pack;
+    context.strokeStyle = "#d1a85f";
+    context.lineWidth = Math.max(1, unit * 1.1);
+    context.beginPath();
+    context.roundRect(-width * 0.48, -height * 0.02 + bob, width * 0.3, height * 0.39, unit * 3);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "#30231a";
+    context.beginPath();
+    context.roundRect(-width * 0.28, height * 0.19 + bob, width * 0.22, height * 0.28, unit * 2);
+    context.roundRect(width * 0.06, height * 0.19 + bob, width * 0.22, height * 0.28, unit * 2);
+    context.fill();
+    context.fillStyle = "#b77e45";
+    context.beginPath();
+    context.roundRect(-width * 0.34, height * 0.39 + bob, width * 0.34, height * 0.11, unit * 2);
+    context.roundRect(width * 0.03, height * 0.39 + bob, width * 0.34, height * 0.11, unit * 2);
+    context.fill();
+
+    const coat = context.createLinearGradient(-width * 0.36, 0, width * 0.34, 0);
+    coat.addColorStop(0, "#54301f");
+    coat.addColorStop(0.45, "#9a5930");
+    coat.addColorStop(1, "#60351f");
+    context.fillStyle = coat;
+    context.strokeStyle = "#e0b56d";
+    context.lineWidth = Math.max(1, unit * 1.15);
+    context.beginPath();
+    context.moveTo(-width * 0.29, -height * 0.08 + bob);
+    context.lineTo(width * 0.28, -height * 0.08 + bob);
+    context.lineTo(width * 0.37, height * 0.24 + bob);
+    context.lineTo(width * 0.22, height * 0.29 + bob);
+    context.lineTo(-width * 0.28, height * 0.29 + bob);
+    context.lineTo(-width * 0.37, height * 0.24 + bob);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "#e3bd78";
+    context.fillRect(-unit, -height * 0.02 + bob, unit * 2, height * 0.25);
+    context.fillStyle = "#33251a";
+    context.beginPath();
+    context.arc(unit * 3, height * 0.05 + bob, unit * 1.6, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.arc(unit * 3, height * 0.16 + bob, unit * 1.6, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#c98f52";
+    context.lineWidth = Math.max(2, unit * 4);
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(width * 0.28, -height * 0.01 + bob);
+    context.lineTo(width * 0.43, height * 0.18 + bob);
+    context.stroke();
+    context.fillStyle = "#d3ab67";
+    context.beginPath();
+    context.arc(width * 0.44, height * 0.19 + bob, unit * 2.5, 0, Math.PI * 2);
+    context.fill();
+
+    const helmet = context.createRadialGradient(
+      -width * 0.1,
+      -height * 0.3 + bob,
+      unit,
+      0,
+      -height * 0.22 + bob,
+      width * 0.31,
+    );
+    helmet.addColorStop(0, "#f2d794");
+    helmet.addColorStop(0.38, "#b78646");
+    helmet.addColorStop(1, "#50351e");
+    context.fillStyle = helmet;
+    context.strokeStyle = "#f0d18a";
+    context.lineWidth = Math.max(1, unit * 1.2);
+    context.beginPath();
+    context.arc(0, -height * 0.22 + bob, width * 0.25, Math.PI, 0);
+    context.lineTo(width * 0.27, -height * 0.16 + bob);
+    context.lineTo(-width * 0.27, -height * 0.16 + bob);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "#27342e";
+    context.strokeStyle = "#dfbd78";
+    context.lineWidth = Math.max(1, unit);
+    context.beginPath();
+    context.roundRect(-width * 0.21, -height * 0.18 + bob, width * 0.42, height * 0.12, unit * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#f5d894";
+    context.beginPath();
+    context.arc(width * 0.1, -height * 0.12 + bob, unit * 1.4, 0, Math.PI * 2);
+    context.fill();
+
+    context.restore();
+  }
+
   function drawRivetedFrame() {
     const shortSide = Math.min(viewWidth, viewHeight);
     const margin = Math.max(10, shortSide * 0.025);
@@ -662,6 +850,7 @@
     drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed);
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
+    drawEngineer();
   }
 
   function frame(timestamp) {
@@ -677,6 +866,22 @@
 
   function handleKeyDown(event) {
     const isStartKey = event.code === "Enter" || event.code === "Space";
+    const isMovementKey = [
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+    ].includes(event.code);
+
+    if (isMovementKey && (currentState === GameState.LEVEL1 || currentState === GameState.LEVEL2)) {
+      event.preventDefault();
+      pressedKeys.add(event.code);
+      return;
+    }
     if (!isStartKey) {
       return;
     }
@@ -690,12 +895,20 @@
     }
   }
 
+  function handleKeyUp(event) {
+    pressedKeys.delete(event.code);
+  }
+
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", () => pressedKeys.clear());
   window.clockWorkDoors = Object.freeze({
     states: GameState,
     getState: () => currentState,
     getStateElapsed: () => stateElapsed,
+    getPlayerPosition: () => ({ x: player.x, y: player.y }),
+    getArenaBounds,
     transitionTo,
   });
 

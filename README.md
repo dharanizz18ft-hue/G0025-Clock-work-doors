@@ -17,6 +17,8 @@ It also includes a standalone HTML canvas and HUD shell for the browser UI.
 
 For the browser shell, open `index.html` in a browser. Press **Enter** or
 **Space** to start and **Enter** to restart after a win or loss.
+During either level, move the clockwork engineer with **WASD** or the **arrow
+keys**; movement is bounded by the arena frame.
 The browser state machine starts at `START`; gameplay code can advance it with
 `window.clockWorkDoors.transitionTo("LEVEL2")`, `"WIN"`, or `"LOSE"` as allowed
 by the current state. Invalid transitions are rejected.
