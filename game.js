@@ -123,25 +123,340 @@
     }
   }
 
+  function traceBeveledRect(x, y, width, height, bevel) {
+    context.beginPath();
+    context.moveTo(x + bevel, y);
+    context.lineTo(x + width - bevel, y);
+    context.lineTo(x + width, y + bevel);
+    context.lineTo(x + width, y + height - bevel);
+    context.lineTo(x + width - bevel, y + height);
+    context.lineTo(x + bevel, y + height);
+    context.lineTo(x, y + height - bevel);
+    context.lineTo(x, y + bevel);
+    context.closePath();
+  }
+
+  function drawRivet(x, y, radius) {
+    const rivet = context.createRadialGradient(
+      x - radius * 0.35,
+      y - radius * 0.4,
+      radius * 0.08,
+      x,
+      y,
+      radius,
+    );
+    rivet.addColorStop(0, "#f1d38d");
+    rivet.addColorStop(0.42, "#a97838");
+    rivet.addColorStop(1, "#38241a");
+
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fillStyle = rivet;
+    context.fill();
+    context.strokeStyle = "rgb(17 11 8 / 90%)";
+    context.lineWidth = Math.max(1, radius * 0.25);
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(x - radius * 0.32, y);
+    context.lineTo(x + radius * 0.32, y);
+    context.strokeStyle = "rgb(39 24 16 / 85%)";
+    context.lineWidth = Math.max(1, radius * 0.18);
+    context.stroke();
+  }
+
+  function drawRivetedFrame() {
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const margin = Math.max(10, shortSide * 0.025);
+    const frameWidth = Math.max(12, shortSide * 0.032);
+    const bevel = Math.min(24, shortSide * 0.055);
+    const x = margin + frameWidth / 2;
+    const y = margin + frameWidth / 2;
+    const width = viewWidth - margin * 2 - frameWidth;
+    const height = viewHeight - margin * 2 - frameWidth;
+
+    context.save();
+    traceBeveledRect(x, y, width, height, bevel);
+    const frameGradient = context.createLinearGradient(0, y, 0, y + height);
+    frameGradient.addColorStop(0, "#a8763c");
+    frameGradient.addColorStop(0.08, "#4e3825");
+    frameGradient.addColorStop(0.5, "#76512d");
+    frameGradient.addColorStop(0.92, "#39271c");
+    frameGradient.addColorStop(1, "#b08349");
+    context.strokeStyle = frameGradient;
+    context.lineWidth = frameWidth;
+    context.lineJoin = "bevel";
+    context.stroke();
+
+    traceBeveledRect(
+      x + frameWidth * 0.62,
+      y + frameWidth * 0.62,
+      width - frameWidth * 1.24,
+      height - frameWidth * 1.24,
+      Math.max(4, bevel - frameWidth * 0.62),
+    );
+    context.strokeStyle = "rgb(24 15 11 / 95%)";
+    context.lineWidth = 2;
+    context.stroke();
+
+    traceBeveledRect(
+      x + frameWidth * 0.78,
+      y + frameWidth * 0.78,
+      width - frameWidth * 1.56,
+      height - frameWidth * 1.56,
+      Math.max(3, bevel - frameWidth * 0.78),
+    );
+    context.strokeStyle = "rgb(238 199 120 / 48%)";
+    context.lineWidth = 1;
+    context.stroke();
+
+    const rivetRadius = Math.max(2.5, Math.min(5, shortSide * 0.007));
+    const horizontalInset = x + frameWidth * 0.5;
+    const horizontalLength = width - frameWidth;
+    const horizontalCount = Math.max(3, Math.floor(horizontalLength / 115));
+    for (let index = 0; index <= horizontalCount; index += 1) {
+      const rivetX = horizontalInset + (horizontalLength * index) / horizontalCount;
+      drawRivet(rivetX, y, rivetRadius);
+      drawRivet(rivetX, y + height, rivetRadius);
+    }
+
+    const verticalInset = y + frameWidth * 0.5;
+    const verticalLength = height - frameWidth;
+    const verticalCount = Math.max(3, Math.floor(verticalLength / 110));
+    for (let index = 1; index < verticalCount; index += 1) {
+      const rivetY = verticalInset + (verticalLength * index) / verticalCount;
+      drawRivet(x, rivetY, rivetRadius);
+      drawRivet(x + width, rivetY, rivetRadius);
+    }
+    context.restore();
+  }
+
+  function drawVaultDoor(centerX, centerY, radius) {
+    context.save();
+    context.shadowColor = "rgb(0 0 0 / 70%)";
+    context.shadowBlur = radius * 0.16;
+    context.beginPath();
+    context.arc(centerX, centerY, radius + radius * 0.11, 0, Math.PI * 2);
+    const housing = context.createRadialGradient(
+      centerX - radius * 0.4,
+      centerY - radius * 0.5,
+      radius * 0.12,
+      centerX,
+      centerY,
+      radius + radius * 0.11,
+    );
+    housing.addColorStop(0, "#b18a52");
+    housing.addColorStop(0.48, "#493726");
+    housing.addColorStop(0.78, "#171714");
+    housing.addColorStop(1, "#090b0b");
+    context.fillStyle = housing;
+    context.fill();
+    context.shadowBlur = 0;
+
+    context.lineWidth = Math.max(2, radius * 0.025);
+    context.strokeStyle = "#d2aa68";
+    context.stroke();
+    context.beginPath();
+    context.arc(centerX, centerY, radius + radius * 0.055, 0, Math.PI * 2);
+    context.lineWidth = Math.max(1, radius * 0.009);
+    context.strokeStyle = "rgb(238 208 138 / 70%)";
+    context.stroke();
+
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    const doorFace = context.createRadialGradient(
+      centerX - radius * 0.34,
+      centerY - radius * 0.38,
+      radius * 0.05,
+      centerX,
+      centerY,
+      radius,
+    );
+    doorFace.addColorStop(0, "#657064");
+    doorFace.addColorStop(0.38, "#3b4740");
+    doorFace.addColorStop(0.78, "#202b29");
+    doorFace.addColorStop(1, "#111917");
+    context.fillStyle = doorFace;
+    context.fill();
+
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.88, 0, Math.PI * 2);
+    context.lineWidth = Math.max(1.5, radius * 0.018);
+    context.strokeStyle = "rgb(213 176 112 / 80%)";
+    context.stroke();
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.72, 0, Math.PI * 2);
+    context.lineWidth = Math.max(1, radius * 0.008);
+    context.strokeStyle = "rgb(8 14 13 / 75%)";
+    context.stroke();
+
+    context.save();
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.86, 0, Math.PI * 2);
+    context.clip();
+    context.strokeStyle = "rgb(221 185 119 / 23%)";
+    context.lineWidth = Math.max(1, radius * 0.006);
+    for (let index = 0; index < 12; index += 1) {
+      const angle = (Math.PI * 2 * index) / 12;
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * radius * 0.32,
+        centerY + Math.sin(angle) * radius * 0.32,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * radius * 0.82,
+        centerY + Math.sin(angle) * radius * 0.82,
+      );
+      context.stroke();
+    }
+    context.restore();
+
+    for (let index = 0; index < 60; index += 1) {
+      const angle = (Math.PI * 2 * index) / 60 - Math.PI / 2;
+      const isHourMark = index % 5 === 0;
+      const markStart = isHourMark ? 0.76 : 0.81;
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * radius * markStart,
+        centerY + Math.sin(angle) * radius * markStart,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * radius * 0.85,
+        centerY + Math.sin(angle) * radius * 0.85,
+      );
+      context.strokeStyle = isHourMark
+        ? "rgb(238 208 138 / 88%)"
+        : "rgb(218 185 126 / 52%)";
+      context.lineWidth = isHourMark
+        ? Math.max(1.5, radius * 0.012)
+        : Math.max(1, radius * 0.006);
+      context.stroke();
+    }
+
+    for (let index = 0; index < 12; index += 1) {
+      const angle = (Math.PI * 2 * index) / 12;
+      drawRivet(
+        centerX + Math.cos(angle) * radius * 0.94,
+        centerY + Math.sin(angle) * radius * 0.94,
+        Math.max(2, radius * 0.026),
+      );
+    }
+
+    const wheelRadius = radius * 0.29;
+    context.strokeStyle = "#d1a85f";
+    context.lineWidth = Math.max(2, radius * 0.025);
+    context.lineCap = "round";
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (Math.PI * 2 * index) / 6;
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * radius * 0.09,
+        centerY + Math.sin(angle) * radius * 0.09,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * wheelRadius,
+        centerY + Math.sin(angle) * wheelRadius,
+      );
+      context.stroke();
+    }
+    context.beginPath();
+    context.arc(centerX, centerY, wheelRadius, 0, Math.PI * 2);
+    context.lineWidth = Math.max(2, radius * 0.018);
+    context.strokeStyle = "#b88745";
+    context.stroke();
+
+    const hub = context.createRadialGradient(
+      centerX - radius * 0.04,
+      centerY - radius * 0.05,
+      radius * 0.01,
+      centerX,
+      centerY,
+      radius * 0.12,
+    );
+    hub.addColorStop(0, "#f2d896");
+    hub.addColorStop(0.46, "#a9793e");
+    hub.addColorStop(1, "#302117");
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.12, 0, Math.PI * 2);
+    context.fillStyle = hub;
+    context.fill();
+    context.lineWidth = Math.max(1.5, radius * 0.014);
+    context.strokeStyle = "#e3c17b";
+    context.stroke();
+    context.restore();
+  }
+
+  function drawVaultPlaque(centerX, centerY, radius, statePresentation) {
+    const plaqueWidth = Math.min(viewWidth * 0.9, radius * 2.15);
+    const plaqueHeight = Math.max(58, radius * 0.36);
+    const plaqueX = centerX - plaqueWidth / 2;
+    const plaqueY = centerY - radius * 0.56;
+    const bevel = Math.min(12, plaqueHeight * 0.18);
+
+    context.save();
+    traceBeveledRect(plaqueX, plaqueY, plaqueWidth, plaqueHeight, bevel);
+    const plaque = context.createLinearGradient(
+      plaqueX,
+      plaqueY,
+      plaqueX,
+      plaqueY + plaqueHeight,
+    );
+    plaque.addColorStop(0, "rgb(62 43 29 / 96%)");
+    plaque.addColorStop(0.5, "rgb(25 27 23 / 96%)");
+    plaque.addColorStop(1, "rgb(51 32 22 / 96%)");
+    context.fillStyle = plaque;
+    context.fill();
+    context.lineWidth = Math.max(1.5, radius * 0.014);
+    context.strokeStyle = "#c69b58";
+    context.stroke();
+
+    traceBeveledRect(
+      plaqueX + 5,
+      plaqueY + 5,
+      plaqueWidth - 10,
+      plaqueHeight - 10,
+      Math.max(3, bevel - 4),
+    );
+    context.lineWidth = 1;
+    context.strokeStyle = "rgb(238 208 138 / 38%)";
+    context.stroke();
+
+    const titleSize = Math.max(17, Math.min(viewWidth * 0.035, 34));
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.shadowColor = "rgb(0 0 0 / 85%)";
+    context.shadowBlur = 8;
+    context.fillStyle = "#f0d18a";
+    context.font = `700 ${titleSize}px Georgia, serif`;
+    context.fillText(
+      statePresentation.title,
+      centerX,
+      plaqueY + plaqueHeight * 0.39,
+      plaqueWidth * 0.86,
+    );
+    context.shadowBlur = 4;
+    context.fillStyle = "#eee4d0";
+    context.font = "500 13px 'Segoe UI', sans-serif";
+    context.fillText(
+      statePresentation.subtitle,
+      centerX,
+      plaqueY + plaqueHeight * 0.73,
+      plaqueWidth * 0.88,
+    );
+    context.restore();
+  }
+
   function render() {
     context.clearRect(0, 0, viewWidth, viewHeight);
 
     const statePresentation = presentation[currentState];
     const centerX = viewWidth / 2;
     const centerY = viewHeight / 2;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.shadowColor = "rgb(0 0 0 / 75%)";
-    context.shadowBlur = 12;
-    context.fillStyle = "#eed08a";
-    const titleSize = Math.max(22, Math.min(viewWidth * 0.045, 42));
-    context.font = `700 ${titleSize}px Georgia, serif`;
-    context.fillText(statePresentation.title, centerX, centerY - 14);
-    context.shadowBlur = 5;
-    context.fillStyle = "#f0e5cf";
-    context.font = "500 1rem 'Segoe UI', sans-serif";
-    context.fillText(statePresentation.subtitle, centerX, centerY + 28);
-    context.shadowBlur = 0;
+    const vaultRadius = Math.min(viewWidth * 0.36, viewHeight * 0.38);
+
+    drawVaultDoor(centerX, centerY, vaultRadius);
+    drawRivetedFrame();
+    drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
   }
 
   function frame(timestamp) {

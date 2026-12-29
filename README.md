@@ -27,4 +27,4 @@ by the current state. Invalid transitions are rejected.
 - `scenes/main.tscn` - Empty 2D root scene for future game development.
 - `index.html` - Single-canvas browser shell with placeholder HUD regions.
 - `style.css` - Brass-and-mahogany clock tower arena and HUD styling.
-- `game.js` - Browser game loop, delta-time updates, and game state machine.
+- `game.js` - Browser loop, state machine, and clockwork vault scene rendering.
