@@ -21,12 +21,17 @@ the objectives and controls; select **Start game** or press **Enter** or
 During either level, move the clockwork engineer with **WASD** or the **arrow
 keys**; movement is bounded by the arena frame. Get close to a gear to rotate
 it one tooth with **Q** or **E**, or click the nearby gear.
+The live HUD tracks the active level, score, elapsed run time, synchronized
+mechanisms, and integrity. The timer spans both levels and freezes on win or
+loss; starting a new run resets it and the score. Opening a level's door awards
+100 points per synchronized mechanism.
 Level 1 includes a three-step tutorial with highlighted gear targets. Level 2
 keeps the same controls without tutorial prompts and adds two sweeping pendulum
-blades plus staggered steam vents. Vents glow before firing; contact with a
-blade or an active steam jet knocks the engineer back and costs 25 integrity.
-Brief post-hit protection prevents repeated damage from one collision; four
-hits exhaust the 100-point integrity meter and cause a loss.
+blades plus staggered steam vents. Integrity starts at 100 and resets at the
+start of Level 2. Vents glow before firing; contact with a blade or an active
+steam jet knocks the engineer back and costs 25 integrity. Brief post-hit
+protection prevents repeated damage from one collision; four hits exhaust the
+100-point integrity meter and cause a loss.
 Level 1 uses a three-gear **12:8:10** external train. Level 2 expands the
 puzzle to five coupled gears with **12:10:8:6:9** teeth. Turning any gear
 drives the rest of its train at the matching inverse ratios; align every

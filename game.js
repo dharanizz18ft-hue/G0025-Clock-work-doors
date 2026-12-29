@@ -80,6 +80,10 @@
   const statusValue = document.getElementById("status-value");
   const objectiveValue = document.getElementById("objective-value");
   const controlsValue = document.getElementById("controls-value");
+  const levelValue = document.getElementById("level-value");
+  const scoreValue = document.getElementById("score-value");
+  const timerValue = document.getElementById("timer-value");
+  const synchronizedValue = document.getElementById("synchronized-value");
   const startScreen = document.getElementById("start-screen");
   const startButton = document.getElementById("start-button");
   const integrityDisplay = document.getElementById("integrity-display");
@@ -92,6 +96,10 @@
     !statusValue
     || !objectiveValue
     || !controlsValue
+    || !levelValue
+    || !scoreValue
+    || !timerValue
+    || !synchronizedValue
     || !(startScreen instanceof HTMLElement)
     || !(startButton instanceof HTMLButtonElement)
     || !integrityDisplay
@@ -107,9 +115,13 @@
   const maximumIntegrity = 100;
   const hazardIntegrityPenalty = 25;
   const hazardInvulnerabilityDuration = 1.2;
+  const pointsPerSynchronizedMechanism = 100;
   let currentState = GameState.START;
+  let currentLevel = 1;
   let previousTimestamp = null;
   let stateElapsed = 0;
+  let runElapsed = 0;
+  let score = 0;
   let viewWidth = 0;
   let viewHeight = 0;
   let doorTriggered = false;
@@ -274,6 +286,9 @@
       activatePuzzle(GameState.LEVEL1);
       resetPuzzle(levelOnePuzzle);
       resetPuzzle(levelTwoPuzzle);
+      currentLevel = 1;
+      runElapsed = 0;
+      score = 0;
       doorTriggered = false;
       doorOpenProgress = 0;
       integrity = maximumIntegrity;
@@ -288,6 +303,7 @@
     if (nextState === GameState.LEVEL2) {
       activatePuzzle(GameState.LEVEL2);
       resetPuzzle(activePuzzle);
+      currentLevel = 2;
       doorTriggered = false;
       doorOpenProgress = 0;
       integrity = maximumIntegrity;
@@ -319,11 +335,37 @@
     objectiveValue.textContent = statePresentation.objective;
     controlsValue.textContent = statePresentation.controls;
     startScreen.hidden = currentState !== GameState.START;
+    updateLiveHud();
     updateIntegrityHud();
   }
 
+  function updateLiveHud() {
+    const levelText = `${currentLevel}`;
+    const scoreText = score.toLocaleString("en-US");
+    const timeText = formatElapsedTime(runElapsed);
+    const synchronizedText = `${getSynchronizedMechanismCount()} / ${mechanisms.length}`;
+    if (levelValue.textContent !== levelText) {
+      levelValue.textContent = levelText;
+    }
+    if (scoreValue.textContent !== scoreText) {
+      scoreValue.textContent = scoreText;
+    }
+    if (timerValue.textContent !== timeText) {
+      timerValue.textContent = timeText;
+    }
+    if (synchronizedValue.textContent !== synchronizedText) {
+      synchronizedValue.textContent = synchronizedText;
+    }
+  }
+
+  function formatElapsedTime(elapsed) {
+    const totalSeconds = Math.floor(elapsed);
+    const minutes = `${Math.floor(totalSeconds / 60)}`.padStart(2, "0");
+    const seconds = `${totalSeconds % 60}`.padStart(2, "0");
+    return `${minutes}:${seconds}`;
+  }
+
   function updateIntegrityHud() {
-    integrityDisplay.hidden = currentState !== GameState.LEVEL2 && currentState !== GameState.LOSE;
     integrityMeter.value = integrity;
     integrityMeter.textContent = `${integrity}%`;
     integrityMeter.setAttribute("aria-valuetext", `${integrity} percent`);
@@ -627,17 +669,25 @@
     return synchronizationTargets.map((target) => ({ ...target }));
   }
 
-  function isSynchronized() {
+  function getSynchronizedMechanismCount() {
     const tolerance = (4 * Math.PI) / 180;
-    return synchronizationTargets.every((target) => {
+    let synchronizedCount = 0;
+    for (const target of synchronizationTargets) {
       const mechanism = mechanisms.find((item) => item.id === target.id);
       if (!mechanism) {
         throw new Error(`Sync target references an unknown mechanism: ${target.id}`);
       }
 
       const difference = normalizeAngle(mechanism.rotation - target.rotation + Math.PI) - Math.PI;
-      return Math.abs(difference) <= tolerance;
-    });
+      if (Math.abs(difference) <= tolerance) {
+        synchronizedCount += 1;
+      }
+    }
+    return synchronizedCount;
+  }
+
+  function isSynchronized() {
+    return getSynchronizedMechanismCount() === synchronizationTargets.length;
   }
 
   function getNearbyMechanism() {
@@ -901,6 +951,13 @@
 
   function update(deltaTime) {
     stateElapsed += deltaTime;
+    if (
+      currentState === GameState.LEVEL1
+      || currentState === GameState.LEVEL_TRANSITION
+      || currentState === GameState.LEVEL2
+    ) {
+      runElapsed += deltaTime;
+    }
     player.moving = false;
     hazardInvulnerabilityRemaining = Math.max(0, hazardInvulnerabilityRemaining - deltaTime);
 
@@ -911,6 +968,7 @@
 
     if (isPlaying() && !doorTriggered && isSynchronized()) {
       doorTriggered = true;
+      score += mechanisms.length * pointsPerSynchronizedMechanism;
       pressedKeys.clear();
       playBoltUnlock();
     }
@@ -2076,6 +2134,7 @@
     previousTimestamp = timestamp;
 
     update(deltaTime);
+    updateLiveHud();
     render();
     requestAnimationFrame(frame);
   }
@@ -2168,6 +2227,10 @@
     getSynchronizationTargets,
     getHazards: getLevelTwoHazards,
     getIntegrity: () => integrity,
+    getLevel: () => currentLevel,
+    getScore: () => score,
+    getElapsedTime: () => runElapsed,
+    getSynchronizedMechanismCount,
     getHazardInvulnerabilityRemaining: () => hazardInvulnerabilityRemaining,
     isSynchronized,
     getDoorOpenProgress: () => doorOpenProgress,

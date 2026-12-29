@@ -53,20 +53,6 @@
         <div id="hud-status" class="hud-panel" aria-label="Game status">
           <span class="hud-label">Status</span>
           <span class="hud-value" id="status-value" aria-live="polite">—</span>
-          <div id="integrity-display" class="integrity-display" hidden>
-            <div class="integrity-heading">
-              <span class="hud-label">Integrity</span>
-              <span id="integrity-value" class="integrity-value" aria-live="polite">100%</span>
-            </div>
-            <progress
-              id="integrity-meter"
-              class="integrity-meter"
-              max="100"
-              value="100"
-              aria-label="Engineer integrity"
-              aria-valuetext="100 percent"
-            >100%</progress>
-          </div>
         </div>
         <div id="hud-objective" class="hud-panel" aria-label="Current objective">
           <span class="hud-label">Objective</span>
@@ -76,6 +62,40 @@
           <span class="hud-label">Controls</span>
           <span class="hud-value" id="controls-value">—</span>
         </div>
+        <aside id="hud-live" class="live-hud hud-panel" aria-label="Live game statistics">
+          <dl class="live-stats">
+            <div class="live-stat">
+              <dt class="hud-label">Level</dt>
+              <dd id="level-value" aria-live="polite">1</dd>
+            </div>
+            <div class="live-stat">
+              <dt class="hud-label">Score</dt>
+              <dd id="score-value" aria-live="polite">0</dd>
+            </div>
+            <div class="live-stat">
+              <dt class="hud-label">Time</dt>
+              <dd id="timer-value">00:00</dd>
+            </div>
+            <div class="live-stat">
+              <dt class="hud-label">Synced</dt>
+              <dd id="synchronized-value" aria-live="polite">0 / 3</dd>
+            </div>
+            <div id="integrity-display" class="integrity-display">
+              <dt class="hud-label">Integrity</dt>
+              <dd class="integrity-details">
+                <span id="integrity-value" class="integrity-value" aria-live="polite">100%</span>
+                <progress
+                  id="integrity-meter"
+                  class="integrity-meter"
+                  max="100"
+                  value="100"
+                  aria-label="Engineer integrity"
+                  aria-valuetext="100 percent"
+                >100%</progress>
+              </dd>
+            </div>
+          </dl>
+        </aside>
         <aside
           id="tutorial-callout"
           class="tutorial-callout hud-panel"
