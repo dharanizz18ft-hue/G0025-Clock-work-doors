@@ -78,6 +78,10 @@
   let doorTriggered = false;
   let doorOpenProgress = 0;
   const doorOpenDuration = 2.8;
+  let audioContext = null;
+  let audioResumePending = false;
+  let audioUnavailableReported = false;
+  let nextMechanicalTick = 0;
   const pressedKeys = new Set();
   const mechanisms = [
     { id: "left", toothCount: 12, rotation: 0 },
@@ -115,9 +119,16 @@
     if (nextState === GameState.START) {
       doorTriggered = false;
       doorOpenProgress = 0;
+      nextMechanicalTick = 0;
       for (const mechanism of mechanisms) {
         mechanism.rotation = 0;
       }
+    }
+    if (nextState === GameState.LEVEL1 || nextState === GameState.LEVEL2) {
+      nextMechanicalTick = 0;
+    }
+    if (nextState === GameState.LOSE) {
+      playHazardZap();
     }
     updateHud();
   }
@@ -243,7 +254,75 @@
           + (direction * targetDelta * target.toothCount) / follower.toothCount,
       );
     }
+    playGearClick();
     updateInteractionHud();
+  }
+
+  function activateAudio() {
+    if (typeof window.AudioContext !== "function") {
+      if (!audioUnavailableReported) {
+        console.warn("Web Audio is unavailable; game sound effects are disabled.");
+        audioUnavailableReported = true;
+      }
+      return;
+    }
+    if (!audioContext) {
+      audioContext = new window.AudioContext();
+    }
+    if (audioContext.state === "suspended" && !audioResumePending) {
+      audioResumePending = true;
+      audioContext.resume()
+        .then(() => {
+          audioResumePending = false;
+        })
+        .catch((error) => {
+          audioResumePending = false;
+          console.error("Unable to resume game audio:", error);
+        });
+    }
+  }
+
+  function playTone(type, frequency, endFrequency, duration, volume, delay = 0) {
+    if (!audioContext || audioContext.state === "closed") {
+      return;
+    }
+
+    const startTime = audioContext.currentTime + delay;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(envelope);
+    envelope.connect(audioContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+  }
+
+  function playMechanicalTick() {
+    playTone("sine", 360, 185, 0.045, 0.035);
+    playTone("square", 1650, 920, 0.018, 0.012, 0.002);
+  }
+
+  function playGearClick() {
+    playTone("triangle", 620, 210, 0.075, 0.055);
+    playTone("sine", 1120, 390, 0.045, 0.018, 0.004);
+  }
+
+  function playHazardZap() {
+    playTone("sawtooth", 980, 75, 0.22, 0.07);
+    playTone("square", 180, 640, 0.16, 0.035, 0.025);
+  }
+
+  function playBoltUnlock() {
+    playTone("triangle", 190, 92, 0.18, 0.075);
+    playTone("triangle", 680, 280, 0.14, 0.035, 0.035);
+    playTone("triangle", 155, 74, 0.21, 0.07, 0.15);
+    playTone("sine", 520, 220, 0.18, 0.028, 0.2);
+    playTone("triangle", 120, 55, 0.26, 0.065, 0.31);
   }
 
   function normalizeAngle(angle) {
@@ -300,9 +379,15 @@
     stateElapsed += deltaTime;
     player.moving = false;
 
+    if (isPlaying() && !doorTriggered && stateElapsed >= nextMechanicalTick) {
+      playMechanicalTick();
+      nextMechanicalTick = stateElapsed + 1;
+    }
+
     if (isPlaying() && !doorTriggered && isSynchronized()) {
       doorTriggered = true;
       pressedKeys.clear();
+      playBoltUnlock();
     }
 
     if (doorTriggered && doorOpenProgress < 1) {
@@ -1237,6 +1322,7 @@
   }
 
   function handleKeyDown(event) {
+    activateAudio();
     const isStartKey = event.code === "Enter" || event.code === "Space";
     const isRotationKey = event.code === "KeyQ" || event.code === "KeyE";
     const isMovementKey = [
@@ -1279,6 +1365,7 @@
   }
 
   function handleCanvasClick(event) {
+    activateAudio();
     if (!canInteract() || event.button !== 0) {
       return;
     }
@@ -1315,6 +1402,8 @@
     getSynchronizationTargets,
     isSynchronized,
     getDoorOpenProgress: () => doorOpenProgress,
+    getAudioState: () => audioContext?.state ?? "not-initialized",
+    playHazardZap,
     getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
     transitionTo,
   });

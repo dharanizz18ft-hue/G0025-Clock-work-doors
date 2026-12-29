@@ -26,6 +26,10 @@ Align both gears with their brass index markers to synchronize the mechanism;
 the HUD confirms the lock and the central pin glows when alignment is reached.
 Synchronization releases the final door: its deadbolts retract and the two
 clockwork panels slide apart before the win screen appears.
+The browser synthesizes mechanical ticks, gear clicks, and the bolt-unlock cue
+with Web Audio after the first key or canvas interaction. Hazard gameplay can
+trigger its zap effect through `window.clockWorkDoors.playHazardZap()`; entering
+the `LOSE` state also plays the zap cue.
 The browser state machine starts at `START`; gameplay code can advance it with
 `window.clockWorkDoors.transitionTo("LEVEL2")`, `"WIN"`, or `"LOSE"` as allowed
 by the current state. Invalid transitions are rejected.
