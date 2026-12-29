@@ -165,6 +165,205 @@
     context.stroke();
   }
 
+  function drawToothedGear(centerX, centerY, radius, toothCount, rotation) {
+    const rootRadius = radius * 0.82;
+    const toothAngle = (Math.PI * 2) / toothCount;
+
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(rotation);
+    context.shadowColor = "rgb(0 0 0 / 75%)";
+    context.shadowBlur = radius * 0.18;
+    context.beginPath();
+
+    for (let tooth = 0; tooth < toothCount; tooth += 1) {
+      const angle = tooth * toothAngle;
+      const points = [
+        [-0.5, rootRadius],
+        [-0.34, rootRadius],
+        [-0.24, radius],
+        [0.24, radius],
+        [0.34, rootRadius],
+        [0.5, rootRadius],
+      ];
+
+      for (const [offset, pointRadius] of points) {
+        const pointAngle = angle + offset * toothAngle;
+        const x = Math.cos(pointAngle) * pointRadius;
+        const y = Math.sin(pointAngle) * pointRadius;
+        if (tooth === 0 && offset === -0.5) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      }
+    }
+
+    context.closePath();
+    const gearFace = context.createRadialGradient(
+      -radius * 0.3,
+      -radius * 0.35,
+      radius * 0.05,
+      0,
+      0,
+      radius,
+    );
+    gearFace.addColorStop(0, "#e0bd79");
+    gearFace.addColorStop(0.42, "#947043");
+    gearFace.addColorStop(0.78, "#4a3825");
+    gearFace.addColorStop(1, "#231b14");
+    context.fillStyle = gearFace;
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = "#e2bd76";
+    context.lineWidth = Math.max(1.5, radius * 0.045);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(0, 0, rootRadius * 0.72, 0, Math.PI * 2);
+    context.strokeStyle = "rgb(36 25 17 / 88%)";
+    context.lineWidth = Math.max(2, radius * 0.06);
+    context.stroke();
+
+    context.strokeStyle = "rgb(55 38 23 / 88%)";
+    context.lineWidth = Math.max(2, radius * 0.09);
+    context.lineCap = "round";
+    for (let spoke = 0; spoke < 6; spoke += 1) {
+      const angle = (Math.PI * 2 * spoke) / 6;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * radius * 0.18, Math.sin(angle) * radius * 0.18);
+      context.lineTo(Math.cos(angle) * rootRadius * 0.67, Math.sin(angle) * rootRadius * 0.67);
+      context.stroke();
+    }
+
+    const hub = context.createRadialGradient(
+      -radius * 0.04,
+      -radius * 0.05,
+      radius * 0.02,
+      0,
+      0,
+      radius * 0.2,
+    );
+    hub.addColorStop(0, "#f0d48f");
+    hub.addColorStop(0.55, "#a97d43");
+    hub.addColorStop(1, "#392719");
+    context.beginPath();
+    context.arc(0, 0, radius * 0.2, 0, Math.PI * 2);
+    context.fillStyle = hub;
+    context.fill();
+    context.strokeStyle = "#e0bd79";
+    context.lineWidth = Math.max(1, radius * 0.035);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(0, 0, radius * 0.075, 0, Math.PI * 2);
+    context.fillStyle = "#201a14";
+    context.fill();
+    context.strokeStyle = "rgb(241 211 141 / 75%)";
+    context.lineWidth = Math.max(1, radius * 0.018);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawClockDial(centerX, centerY, radius, elapsed) {
+    context.save();
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    const dialFace = context.createRadialGradient(
+      centerX - radius * 0.3,
+      centerY - radius * 0.35,
+      radius * 0.04,
+      centerX,
+      centerY,
+      radius,
+    );
+    dialFace.addColorStop(0, "#536052");
+    dialFace.addColorStop(0.58, "#27332d");
+    dialFace.addColorStop(1, "#121a17");
+    context.fillStyle = dialFace;
+    context.fill();
+    context.strokeStyle = "#d5ad68";
+    context.lineWidth = Math.max(1.5, radius * 0.045);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.91, 0, Math.PI * 2);
+    context.strokeStyle = "rgb(10 15 13 / 85%)";
+    context.lineWidth = Math.max(1, radius * 0.015);
+    context.stroke();
+
+    for (let mark = 0; mark < 60; mark += 1) {
+      const angle = (Math.PI * 2 * mark) / 60 - Math.PI / 2;
+      const isHourMark = mark % 5 === 0;
+      const innerRadius = radius * (isHourMark ? 0.78 : 0.86);
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * innerRadius,
+        centerY + Math.sin(angle) * innerRadius,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * radius * 0.93,
+        centerY + Math.sin(angle) * radius * 0.93,
+      );
+      context.strokeStyle = isHourMark ? "#f0d18a" : "rgb(220 192 137 / 70%)";
+      context.lineWidth = Math.max(1, radius * (isHourMark ? 0.025 : 0.012));
+      context.stroke();
+    }
+
+    const numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+    context.font = `700 ${Math.max(9, radius * 0.13)}px Georgia, serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#f1d89e";
+    for (let index = 0; index < numerals.length; index += 1) {
+      const angle = (Math.PI * 2 * index) / numerals.length - Math.PI / 2;
+      context.fillText(
+        numerals[index],
+        centerX + Math.cos(angle) * radius * 0.66,
+        centerY + Math.sin(angle) * radius * 0.66,
+      );
+    }
+
+    const hands = [
+      { angle: elapsed * 0.012 - Math.PI / 2, length: 0.42, width: 0.055, color: "#e7c77f" },
+      { angle: elapsed * 0.16 - Math.PI / 2, length: 0.62, width: 0.035, color: "#f0dcae" },
+      { angle: elapsed * 0.8 - Math.PI / 2, length: 0.72, width: 0.012, color: "#b65d42" },
+    ];
+
+    context.lineCap = "round";
+    for (const hand of hands) {
+      context.beginPath();
+      context.moveTo(centerX, centerY);
+      context.lineTo(
+        centerX + Math.cos(hand.angle) * radius * hand.length,
+        centerY + Math.sin(hand.angle) * radius * hand.length,
+      );
+      context.strokeStyle = hand.color;
+      context.lineWidth = Math.max(1, radius * hand.width);
+      context.stroke();
+    }
+
+    const pin = context.createRadialGradient(
+      centerX - radius * 0.02,
+      centerY - radius * 0.025,
+      radius * 0.005,
+      centerX,
+      centerY,
+      radius * 0.075,
+    );
+    pin.addColorStop(0, "#fff0bc");
+    pin.addColorStop(0.55, "#c3934e");
+    pin.addColorStop(1, "#39261a");
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.075, 0, Math.PI * 2);
+    context.fillStyle = pin;
+    context.fill();
+    context.strokeStyle = "#f0d18a";
+    context.lineWidth = Math.max(1, radius * 0.014);
+    context.stroke();
+    context.restore();
+  }
+
   function drawRivetedFrame() {
     const shortSide = Math.min(viewWidth, viewHeight);
     const margin = Math.max(10, shortSide * 0.025);
@@ -342,47 +541,6 @@
       );
     }
 
-    const wheelRadius = radius * 0.29;
-    context.strokeStyle = "#d1a85f";
-    context.lineWidth = Math.max(2, radius * 0.025);
-    context.lineCap = "round";
-    for (let index = 0; index < 6; index += 1) {
-      const angle = (Math.PI * 2 * index) / 6;
-      context.beginPath();
-      context.moveTo(
-        centerX + Math.cos(angle) * radius * 0.09,
-        centerY + Math.sin(angle) * radius * 0.09,
-      );
-      context.lineTo(
-        centerX + Math.cos(angle) * wheelRadius,
-        centerY + Math.sin(angle) * wheelRadius,
-      );
-      context.stroke();
-    }
-    context.beginPath();
-    context.arc(centerX, centerY, wheelRadius, 0, Math.PI * 2);
-    context.lineWidth = Math.max(2, radius * 0.018);
-    context.strokeStyle = "#b88745";
-    context.stroke();
-
-    const hub = context.createRadialGradient(
-      centerX - radius * 0.04,
-      centerY - radius * 0.05,
-      radius * 0.01,
-      centerX,
-      centerY,
-      radius * 0.12,
-    );
-    hub.addColorStop(0, "#f2d896");
-    hub.addColorStop(0.46, "#a9793e");
-    hub.addColorStop(1, "#302117");
-    context.beginPath();
-    context.arc(centerX, centerY, radius * 0.12, 0, Math.PI * 2);
-    context.fillStyle = hub;
-    context.fill();
-    context.lineWidth = Math.max(1.5, radius * 0.014);
-    context.strokeStyle = "#e3c17b";
-    context.stroke();
     context.restore();
   }
 
@@ -390,7 +548,7 @@
     const plaqueWidth = Math.min(viewWidth * 0.9, radius * 2.15);
     const plaqueHeight = Math.max(58, radius * 0.36);
     const plaqueX = centerX - plaqueWidth / 2;
-    const plaqueY = centerY - radius * 0.56;
+    const plaqueY = centerY - radius * 0.82;
     const bevel = Math.min(12, plaqueHeight * 0.18);
 
     context.save();
@@ -453,8 +611,24 @@
     const centerX = viewWidth / 2;
     const centerY = viewHeight / 2;
     const vaultRadius = Math.min(viewWidth * 0.36, viewHeight * 0.38);
+    const gearRadius = Math.min(Math.min(viewWidth, viewHeight) * 0.095, 64);
 
+    drawToothedGear(
+      viewWidth * 0.19,
+      viewHeight * 0.79,
+      gearRadius,
+      12,
+      stateElapsed * 0.12,
+    );
+    drawToothedGear(
+      viewWidth * 0.81,
+      viewHeight * 0.79,
+      gearRadius * 0.78,
+      10,
+      -stateElapsed * 0.15,
+    );
     drawVaultDoor(centerX, centerY, vaultRadius);
+    drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed);
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
   }
