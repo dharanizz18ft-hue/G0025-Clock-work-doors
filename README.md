@@ -20,3 +20,4 @@ It also includes a standalone HTML canvas and HUD shell for the browser UI.
 - `project.godot` - Godot project settings and main-scene entry point.
 - `scenes/main.tscn` - Empty 2D root scene for future game development.
 - `index.html` - Single-canvas browser shell with placeholder HUD regions.
+- `style.css` - Brass-and-mahogany clock tower arena and HUD styling.
