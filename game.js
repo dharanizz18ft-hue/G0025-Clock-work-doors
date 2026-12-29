@@ -75,6 +75,9 @@
   let stateElapsed = 0;
   let viewWidth = 0;
   let viewHeight = 0;
+  let doorTriggered = false;
+  let doorOpenProgress = 0;
+  const doorOpenDuration = 2.8;
   const pressedKeys = new Set();
   const mechanisms = [
     { id: "left", toothCount: 12, rotation: 0 },
@@ -109,6 +112,13 @@
     currentState = nextState;
     stateElapsed = 0;
     pressedKeys.clear();
+    if (nextState === GameState.START) {
+      doorTriggered = false;
+      doorOpenProgress = 0;
+      for (const mechanism of mechanisms) {
+        mechanism.rotation = 0;
+      }
+    }
     updateHud();
   }
 
@@ -121,6 +131,10 @@
 
   function isPlaying() {
     return currentState === GameState.LEVEL1 || currentState === GameState.LEVEL2;
+  }
+
+  function canInteract() {
+    return isPlaying() && !doorTriggered;
   }
 
   function getMechanismLayout() {
@@ -185,13 +199,18 @@
     if (!isPlaying()) {
       return;
     }
-    const objective = isSynchronized()
-      ? "Synchronized! Lock pin engaged"
-      : getNearbyMechanism()
-        ? "Nearby gear: Q/E or click"
-        : "Move near a gear to rotate";
+    const objective = doorTriggered
+      ? "Clockwork door opening"
+      : isSynchronized()
+        ? "Synchronized! Lock pin engaged"
+        : getNearbyMechanism()
+          ? "Nearby gear: Q/E or click"
+          : "Move near a gear to rotate";
     if (objectiveValue.textContent !== objective) {
       objectiveValue.textContent = objective;
+    }
+    if (doorTriggered && controlsValue.textContent !== "Opening...") {
+      controlsValue.textContent = "Opening...";
     }
   }
 
@@ -281,12 +300,26 @@
     stateElapsed += deltaTime;
     player.moving = false;
 
+    if (isPlaying() && !doorTriggered && isSynchronized()) {
+      doorTriggered = true;
+      pressedKeys.clear();
+    }
+
+    if (doorTriggered && doorOpenProgress < 1) {
+      doorOpenProgress = Math.min(1, doorOpenProgress + deltaTime / doorOpenDuration);
+      if (doorOpenProgress === 1 && isPlaying()) {
+        transitionTo(GameState.WIN);
+      }
+    }
+
     switch (currentState) {
       case GameState.START:
         break;
       case GameState.LEVEL1:
       case GameState.LEVEL2:
-        updatePlayer(deltaTime);
+        if (!doorTriggered) {
+          updatePlayer(deltaTime);
+        }
         updateInteractionHud();
         break;
       case GameState.WIN:
@@ -964,6 +997,133 @@
     context.restore();
   }
 
+  function drawFinalDoorPanel(centerX, centerY, radius, side, slide, boltRetract) {
+    context.save();
+    context.translate(side * slide, 0);
+    context.beginPath();
+    context.moveTo(centerX, centerY - radius);
+    context.arc(centerX, centerY, radius, -Math.PI / 2, Math.PI / 2, side < 0);
+    context.lineTo(centerX, centerY - radius);
+    context.closePath();
+    context.clip();
+
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    const face = context.createRadialGradient(
+      centerX - radius * 0.3,
+      centerY - radius * 0.38,
+      radius * 0.04,
+      centerX,
+      centerY,
+      radius,
+    );
+    face.addColorStop(0, "#81704e");
+    face.addColorStop(0.35, "#4e5547");
+    face.addColorStop(0.72, "#26302a");
+    face.addColorStop(1, "#111815");
+    context.fillStyle = face;
+    context.fill();
+    context.strokeStyle = "#e3bd78";
+    context.lineWidth = Math.max(2, radius * 0.035);
+    context.stroke();
+
+    for (const ring of [0.86, 0.72, 0.46]) {
+      context.beginPath();
+      context.arc(centerX, centerY, radius * ring, 0, Math.PI * 2);
+      context.strokeStyle = ring === 0.86
+        ? "rgb(238 208 138 / 82%)"
+        : "rgb(16 22 19 / 78%)";
+      context.lineWidth = Math.max(1, radius * (ring === 0.86 ? 0.012 : 0.008));
+      context.stroke();
+    }
+
+    context.strokeStyle = "rgb(218 184 121 / 25%)";
+    context.lineWidth = Math.max(1, radius * 0.008);
+    for (let index = 0; index < 12; index += 1) {
+      const angle = (Math.PI * 2 * index) / 12;
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * radius * 0.2,
+        centerY + Math.sin(angle) * radius * 0.2,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * radius * 0.7,
+        centerY + Math.sin(angle) * radius * 0.7,
+      );
+      context.stroke();
+    }
+
+    context.beginPath();
+    context.moveTo(centerX, centerY - radius * 0.86);
+    context.lineTo(centerX, centerY + radius * 0.86);
+    context.strokeStyle = "rgb(14 18 16 / 85%)";
+    context.lineWidth = Math.max(2, radius * 0.018);
+    context.stroke();
+
+    const boltHeight = Math.max(5, radius * 0.075);
+    for (const row of [-0.28, 0, 0.28]) {
+      const innerX = centerX + side * (radius * 0.025 + boltRetract);
+      const outerX = centerX + side * (radius * 0.64 + boltRetract);
+      const left = Math.min(innerX, outerX);
+      const width = Math.max(1, Math.abs(outerX - innerX));
+      const boltY = centerY + radius * row;
+      const bolt = context.createLinearGradient(left, boltY - boltHeight / 2, left, boltY + boltHeight / 2);
+      bolt.addColorStop(0, "#f1d491");
+      bolt.addColorStop(0.35, "#9d7844");
+      bolt.addColorStop(1, "#34281b");
+      context.beginPath();
+      context.roundRect(left, boltY - boltHeight / 2, width, boltHeight, boltHeight / 2);
+      context.fillStyle = bolt;
+      context.fill();
+      context.strokeStyle = "rgb(241 211 141 / 82%)";
+      context.lineWidth = Math.max(1, radius * 0.009);
+      context.stroke();
+      drawRivet(innerX, boltY, boltHeight * 0.4);
+    }
+
+    for (let index = 0; index < 12; index += 1) {
+      const angle = (Math.PI * 2 * index) / 12;
+      drawRivet(
+        centerX + Math.cos(angle) * radius * 0.92,
+        centerY + Math.sin(angle) * radius * 0.92,
+        Math.max(2, radius * 0.022),
+      );
+    }
+
+    const hub = context.createRadialGradient(
+      centerX - radius * 0.04,
+      centerY - radius * 0.05,
+      radius * 0.01,
+      centerX,
+      centerY,
+      radius * 0.19,
+    );
+    hub.addColorStop(0, "#e9ce8d");
+    hub.addColorStop(0.48, "#80633a");
+    hub.addColorStop(1, "#1c211d");
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.19, 0, Math.PI * 2);
+    context.fillStyle = hub;
+    context.fill();
+    context.strokeStyle = "#e7c37a";
+    context.lineWidth = Math.max(1.5, radius * 0.018);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawFinalDoor(centerX, centerY, radius) {
+    if (doorOpenProgress >= 1) {
+      return;
+    }
+
+    const panelRadius = radius * 0.72;
+    const easedProgress = 1 - (1 - doorOpenProgress) ** 3;
+    const slide = panelRadius * 0.88 * easedProgress;
+    const boltRetract = panelRadius * 0.42 * easedProgress;
+    drawFinalDoorPanel(centerX, centerY, panelRadius, -1, slide, boltRetract);
+    drawFinalDoorPanel(centerX, centerY, panelRadius, 1, slide, boltRetract);
+  }
+
   function drawVaultPlaque(centerX, centerY, radius, statePresentation) {
     const plaqueWidth = Math.min(viewWidth * 0.9, radius * 2.15);
     const plaqueHeight = Math.max(58, radius * 0.36);
@@ -1031,7 +1191,7 @@
     const centerX = viewWidth / 2;
     const centerY = viewHeight / 2;
     const vaultRadius = Math.min(viewWidth * 0.36, viewHeight * 0.38);
-    const nearbyMechanism = isPlaying() ? getNearbyMechanism() : null;
+    const nearbyMechanism = canInteract() ? getNearbyMechanism() : null;
 
     for (const mechanism of getMechanismLayout()) {
       const isNearby = nearbyMechanism?.id === mechanism.id;
@@ -1059,6 +1219,7 @@
     drawGearMeshIndicator();
     drawVaultDoor(centerX, centerY, vaultRadius);
     drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed, isSynchronized());
+    drawFinalDoor(centerX, centerY, vaultRadius);
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
     drawEngineer();
@@ -1089,7 +1250,7 @@
       "KeyD",
     ].includes(event.code);
 
-    if (isRotationKey && isPlaying()) {
+    if (isRotationKey && canInteract()) {
       event.preventDefault();
       if (!event.repeat) {
         const nearbyMechanism = getNearbyMechanism();
@@ -1099,7 +1260,7 @@
       }
       return;
     }
-    if (isMovementKey && isPlaying()) {
+    if (isMovementKey && canInteract()) {
       event.preventDefault();
       pressedKeys.add(event.code);
       return;
@@ -1118,7 +1279,7 @@
   }
 
   function handleCanvasClick(event) {
-    if (!isPlaying() || event.button !== 0) {
+    if (!canInteract() || event.button !== 0) {
       return;
     }
 
@@ -1153,6 +1314,7 @@
     getGearMeshes,
     getSynchronizationTargets,
     isSynchronized,
+    getDoorOpenProgress: () => doorOpenProgress,
     getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
     transitionTo,
   });

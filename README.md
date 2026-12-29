@@ -24,6 +24,8 @@ The two gears are externally meshed at a **12:10** tooth ratio, so turning
 either gear drives the other in the opposite direction at the matching ratio.
 Align both gears with their brass index markers to synchronize the mechanism;
 the HUD confirms the lock and the central pin glows when alignment is reached.
+Synchronization releases the final door: its deadbolts retract and the two
+clockwork panels slide apart before the win screen appears.
 The browser state machine starts at `START`; gameplay code can advance it with
 `window.clockWorkDoors.transitionTo("LEVEL2")`, `"WIN"`, or `"LOSE"` as allowed
 by the current state. Invalid transitions are rejected.
