@@ -39,10 +39,10 @@
     },
     [GameState.LEVEL2]: {
       label: "Level 2",
-      objective: "Move near a gear to rotate",
+      objective: "Align gears and dodge hazards",
       controls: "WASD / Arrows",
       title: "LEVEL 2",
-      subtitle: "A second mechanism awaits",
+      subtitle: "Beware the pendulum and steam",
     },
     [GameState.LEVEL_TRANSITION]: {
       label: "Transition",
@@ -105,6 +105,31 @@
   let tutorialHasRotated = false;
   const doorOpenDuration = 2.8;
   const levelTransitionDuration = 2.4;
+  const pendulumBlades = [
+    {
+      id: "left",
+      pivotXRatio: 0.31,
+      pivotYRatio: 0.14,
+      amplitude: 0.55,
+      period: 4.8,
+      phase: -Math.PI / 2,
+    },
+    {
+      id: "right",
+      pivotXRatio: 0.69,
+      pivotYRatio: 0.14,
+      amplitude: 0.55,
+      period: 4.8,
+      phase: Math.PI / 2,
+    },
+  ];
+  const steamVentPeriod = 4.4;
+  const steamVentWarningDuration = 0.65;
+  const steamVentActiveDuration = 1.15;
+  const steamVents = [
+    { id: "left", xRatio: 0.2, phaseOffset: 0 },
+    { id: "right", xRatio: 0.8, phaseOffset: steamVentPeriod / 2 },
+  ];
   let audioContext = null;
   let audioResumePending = false;
   let audioUnavailableReported = false;
@@ -201,7 +226,7 @@
     if (nextState === GameState.LEVEL2) {
       doorTriggered = false;
       doorOpenProgress = 0;
-      player.x = viewWidth * 0.4;
+      player.x = viewWidth * 0.5;
       player.y = viewHeight * 0.91;
       player.facing = 1;
       for (const mechanism of mechanisms) {
@@ -300,6 +325,132 @@
     });
   }
 
+  function getPendulumLayout() {
+    const centerMechanism = mechanisms[1];
+    const pendulumPivotY = pendulumBlades[0].pivotYRatio;
+    const pivotToCenterX = Math.abs(centerMechanism.xRatio - pendulumBlades[0].pivotXRatio);
+    const length = Math.hypot(
+      viewHeight * (centerMechanism.yRatio - pendulumPivotY),
+      viewWidth * pivotToCenterX,
+    );
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const bladeLength = Math.max(30, shortSide * 0.17);
+    const bladeThickness = Math.max(5, shortSide * 0.018);
+
+    return pendulumBlades.map((blade) => {
+      const pivot = {
+        x: viewWidth * blade.pivotXRatio,
+        y: viewHeight * blade.pivotYRatio,
+      };
+      const edgeClearance = Math.min(pivot.x, viewWidth - pivot.x) - bladeLength / 2;
+      const angleLimit = Math.asin(Math.min(0.95, Math.max(0, edgeClearance) / length));
+      const amplitude = Math.min(blade.amplitude, angleLimit);
+      const angle = Math.sin((stateElapsed / blade.period) * Math.PI * 2 + blade.phase)
+        * amplitude;
+      const tip = {
+        x: pivot.x + Math.sin(angle) * length,
+        y: pivot.y + Math.cos(angle) * length,
+      };
+      const halfBlade = bladeLength / 2;
+      const perpendicular = { x: Math.cos(angle), y: -Math.sin(angle) };
+
+      return {
+        ...blade,
+        angle,
+        pivot,
+        tip,
+        bladeStart: {
+          x: tip.x - perpendicular.x * halfBlade,
+          y: tip.y - perpendicular.y * halfBlade,
+        },
+        bladeEnd: {
+          x: tip.x + perpendicular.x * halfBlade,
+          y: tip.y + perpendicular.y * halfBlade,
+        },
+        bladeLength,
+        bladeThickness,
+      };
+    });
+  }
+
+  function getSteamVentLayout() {
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const baseY = viewHeight * 0.93;
+    const steamHeight = viewHeight * 0.3;
+    const ventWidth = Math.max(28, shortSide * 0.09);
+
+    return steamVents.map((vent) => {
+      const cycleTime = (stateElapsed + vent.phaseOffset) % steamVentPeriod;
+      const status = cycleTime < steamVentWarningDuration
+        ? "warning"
+        : cycleTime < steamVentWarningDuration + steamVentActiveDuration
+          ? "active"
+          : "idle";
+
+      return {
+        ...vent,
+        x: viewWidth * vent.xRatio,
+        baseY,
+        topY: baseY - steamHeight,
+        width: ventWidth,
+        status,
+        cycleTime,
+      };
+    });
+  }
+
+  function getLevelTwoHazards() {
+    return {
+      pendulums: getPendulumLayout(),
+      steamVents: getSteamVentLayout(),
+    };
+  }
+
+  function distanceToSegment(pointX, pointY, start, end) {
+    const segmentX = end.x - start.x;
+    const segmentY = end.y - start.y;
+    const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+    const projection = Math.max(
+      0,
+      Math.min(
+        1,
+        ((pointX - start.x) * segmentX + (pointY - start.y) * segmentY)
+          / segmentLengthSquared,
+      ),
+    );
+    const nearestX = start.x + projection * segmentX;
+    const nearestY = start.y + projection * segmentY;
+    return Math.hypot(pointX - nearestX, pointY - nearestY);
+  }
+
+  function isPlayerHitByHazard() {
+    const playerSize = getPlayerSize();
+    const playerRadius = playerSize.width * 0.38;
+    const hazards = getLevelTwoHazards();
+
+    for (const pendulum of hazards.pendulums) {
+      if (
+        distanceToSegment(player.x, player.y, pendulum.bladeStart, pendulum.bladeEnd)
+        <= playerRadius + pendulum.bladeThickness / 2
+      ) {
+        return true;
+      }
+    }
+
+    for (const vent of hazards.steamVents) {
+      if (
+        vent.status === "active"
+        && Math.abs(player.x - vent.x) <= vent.width * 0.42 + playerSize.width * 0.35
+        && player.y >= vent.topY - playerSize.height / 2
+        && player.y <= vent.baseY + playerSize.height / 2
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function getSynchronizationTargets() {
     return synchronizationTargets.map((target) => ({ ...target }));
   }
@@ -337,13 +488,18 @@
     if (!isPlaying()) {
       return;
     }
+    const nearbyMechanism = getNearbyMechanism();
     const objective = doorTriggered
       ? "Clockwork door opening"
       : isSynchronized()
         ? "Synchronized! Lock pin engaged"
-        : getNearbyMechanism()
-          ? "Nearby gear: Q/E or click"
-          : "Move near a gear to rotate";
+        : currentState === GameState.LEVEL2
+          ? nearbyMechanism
+            ? "Gear: Q/E or click; dodge hazards"
+            : "Dodge blades and steam; reach a gear"
+          : nearbyMechanism
+            ? "Nearby gear: Q/E or click"
+            : "Move near a gear to rotate";
     if (objectiveValue.textContent !== objective) {
       objectiveValue.textContent = objective;
     }
@@ -532,6 +688,14 @@
       doorTriggered = true;
       pressedKeys.clear();
       playBoltUnlock();
+    }
+
+    if (
+      currentState === GameState.LEVEL2
+      && !doorTriggered
+      && isPlayerHitByHazard()
+    ) {
+      transitionTo(GameState.LOSE);
     }
 
     if (doorTriggered && doorOpenProgress < 1) {
@@ -752,6 +916,159 @@
     context.fillStyle = "#f0d18a";
     context.fillText(label, mechanism.x, y, width);
     context.restore();
+  }
+
+  function drawPendulumBlade(pendulum) {
+    const shortSide = Math.min(viewWidth, viewHeight);
+
+    context.save();
+    context.lineCap = "round";
+    context.shadowColor = "rgb(222 63 42 / 65%)";
+    context.shadowBlur = shortSide * 0.025;
+    context.beginPath();
+    context.moveTo(pendulum.pivot.x, pendulum.pivot.y);
+    context.lineTo(pendulum.tip.x, pendulum.tip.y);
+    context.strokeStyle = "#191b19";
+    context.lineWidth = Math.max(8, shortSide * 0.025);
+    context.stroke();
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.moveTo(pendulum.pivot.x, pendulum.pivot.y);
+    context.lineTo(pendulum.tip.x, pendulum.tip.y);
+    context.strokeStyle = "#9c8a68";
+    context.lineWidth = Math.max(3, shortSide * 0.009);
+    context.stroke();
+
+    for (const fraction of [0.18, 0.34, 0.5, 0.66]) {
+      const linkX = pendulum.pivot.x
+        + (pendulum.tip.x - pendulum.pivot.x) * fraction;
+      const linkY = pendulum.pivot.y
+        + (pendulum.tip.y - pendulum.pivot.y) * fraction;
+      context.beginPath();
+      context.arc(linkX, linkY, Math.max(2, shortSide * 0.009), 0, Math.PI * 2);
+      context.fillStyle = "#d1b476";
+      context.fill();
+    }
+
+    context.translate(pendulum.tip.x, pendulum.tip.y);
+    context.rotate(-pendulum.angle);
+    const bladeWidth = pendulum.bladeLength;
+    const bladeDepth = Math.max(9, shortSide * 0.034);
+    const blade = context.createLinearGradient(0, -bladeDepth, 0, bladeDepth);
+    blade.addColorStop(0, "#f1d8a1");
+    blade.addColorStop(0.35, "#9fa9a4");
+    blade.addColorStop(1, "#39423f");
+    context.beginPath();
+    context.moveTo(-bladeWidth * 0.48, -bladeDepth * 0.3);
+    context.lineTo(-bladeWidth * 0.64, bladeDepth * 0.4);
+    context.lineTo(-bladeWidth * 0.15, bladeDepth * 0.18);
+    context.lineTo(0, bladeDepth * 0.72);
+    context.lineTo(bladeWidth * 0.15, bladeDepth * 0.18);
+    context.lineTo(bladeWidth * 0.64, bladeDepth * 0.4);
+    context.lineTo(bladeWidth * 0.48, -bladeDepth * 0.3);
+    context.closePath();
+    context.fillStyle = blade;
+    context.fill();
+    context.strokeStyle = "#281f18";
+    context.lineWidth = Math.max(1.5, shortSide * 0.006);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawSteamVent(vent) {
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const ventDepth = Math.max(14, shortSide * 0.045);
+    const steamHeight = vent.baseY - vent.topY;
+
+    context.save();
+    if (vent.status !== "idle") {
+      const isActive = vent.status === "active";
+      const pulse = 0.6 + Math.sin(stateElapsed * 11) * 0.2;
+      context.shadowColor = isActive ? "#d7f0ec" : "#df9a4d";
+      context.shadowBlur = shortSide * (isActive ? 0.035 : 0.025);
+      context.globalAlpha = isActive ? 0.72 : pulse;
+      const visibleHeight = isActive ? steamHeight : steamHeight * 0.16;
+      for (let strand = -1; strand <= 1; strand += 1) {
+        const offset = strand * vent.width * 0.2;
+        const sway = Math.sin(stateElapsed * 4 + strand * 1.8) * vent.width * 0.12;
+        context.beginPath();
+        context.moveTo(vent.x + offset, vent.baseY);
+        context.bezierCurveTo(
+          vent.x + offset - sway,
+          vent.baseY - visibleHeight * 0.34,
+          vent.x + offset + sway,
+          vent.baseY - visibleHeight * 0.68,
+          vent.x + offset + sway * 0.3,
+          vent.baseY - visibleHeight,
+        );
+        context.strokeStyle = isActive ? "#e5f1eb" : "#d79752";
+        context.lineWidth = Math.max(2, vent.width * (isActive ? 0.12 : 0.07));
+        context.stroke();
+      }
+
+      if (isActive) {
+        context.shadowBlur = 0;
+        for (let puff = 0; puff < 4; puff += 1) {
+          const fraction = (stateElapsed * 0.9 + puff * 0.25) % 1;
+          context.globalAlpha = (1 - fraction) * 0.32;
+          context.beginPath();
+          context.ellipse(
+            vent.x + Math.sin(stateElapsed * 5 + puff) * vent.width * 0.16,
+            vent.baseY - fraction * steamHeight,
+            vent.width * (0.16 + fraction * 0.12),
+            vent.width * 0.09,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          context.fillStyle = "#e5f1eb";
+          context.fill();
+        }
+      }
+    }
+
+    context.globalAlpha = 1;
+    context.shadowBlur = 0;
+    context.fillStyle = "#29231b";
+    context.strokeStyle = vent.status === "active" ? "#d7f0ec" : "#c29a5c";
+    context.lineWidth = Math.max(1.5, shortSide * 0.007);
+    context.beginPath();
+    context.roundRect(
+      vent.x - vent.width / 2,
+      vent.baseY - ventDepth / 2,
+      vent.width,
+      ventDepth,
+      ventDepth / 3,
+    );
+    context.fill();
+    context.stroke();
+    for (let grille = -1; grille <= 1; grille += 1) {
+      context.beginPath();
+      context.moveTo(
+        vent.x + grille * vent.width * 0.22,
+        vent.baseY - ventDepth * 0.32,
+      );
+      context.lineTo(
+        vent.x + grille * vent.width * 0.22,
+        vent.baseY + ventDepth * 0.32,
+      );
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawLevelTwoHazards() {
+    if (currentState !== GameState.LEVEL2 || doorTriggered) {
+      return;
+    }
+
+    const hazards = getLevelTwoHazards();
+    for (const pendulum of hazards.pendulums) {
+      drawPendulumBlade(pendulum);
+    }
+    for (const vent of hazards.steamVents) {
+      drawSteamVent(vent);
+    }
   }
 
   function drawGearMeshIndicator() {
@@ -1513,6 +1830,7 @@
         drawMechanismHint(mechanism);
       }
     }
+    drawLevelTwoHazards();
     drawGearMeshIndicator();
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
@@ -1610,6 +1928,7 @@
     getMechanisms: getMechanismLayout,
     getGearMeshes,
     getSynchronizationTargets,
+    getHazards: getLevelTwoHazards,
     isSynchronized,
     getDoorOpenProgress: () => doorOpenProgress,
     getTutorialStep: () => getCurrentTutorialStep()?.label ?? null,
