@@ -80,6 +80,7 @@
     { id: "left", toothCount: 12, rotation: 0 },
     { id: "right", toothCount: 10, rotation: 0 },
   ];
+  const gearMeshes = [{ first: "left", second: "right", type: "external" }];
   const player = {
     x: null,
     y: null,
@@ -123,6 +124,21 @@
     }));
   }
 
+  function getGearMeshes() {
+    return gearMeshes.map((mesh) => {
+      const first = mechanisms.find((mechanism) => mechanism.id === mesh.first);
+      const second = mechanisms.find((mechanism) => mechanism.id === mesh.second);
+      if (!first || !second) {
+        throw new Error(`Gear mesh references an unknown mechanism: ${mesh.first}, ${mesh.second}`);
+      }
+
+      return {
+        ...mesh,
+        ratio: (mesh.type === "external" ? -1 : 1) * first.toothCount / second.toothCount,
+      };
+    });
+  }
+
   function getNearbyMechanism() {
     const playerReach = getPlayerSize().width * 1.1 + 20;
     let nearest = null;
@@ -157,9 +173,33 @@
       throw new Error(`Unknown clockwork mechanism: ${mechanism.id}`);
     }
 
-    target.rotation = (
-      target.rotation + (direction * Math.PI * 2) / target.toothCount + Math.PI * 2
-    ) % (Math.PI * 2);
+    const targetDelta = (direction * Math.PI * 2) / target.toothCount;
+    target.rotation = normalizeAngle(target.rotation + targetDelta);
+
+    for (const mesh of gearMeshes) {
+      const followerId = mesh.first === target.id
+        ? mesh.second
+        : mesh.second === target.id
+          ? mesh.first
+          : null;
+      if (followerId === null) {
+        continue;
+      }
+
+      const follower = mechanisms.find((item) => item.id === followerId);
+      if (!follower) {
+        throw new Error(`Gear mesh references an unknown mechanism: ${followerId}`);
+      }
+      const direction = mesh.type === "external" ? -1 : 1;
+      follower.rotation = normalizeAngle(
+        follower.rotation
+          + (direction * targetDelta * target.toothCount) / follower.toothCount,
+      );
+    }
+  }
+
+  function normalizeAngle(angle) {
+    return ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   }
 
   function resizeCanvas() {
@@ -410,6 +450,28 @@
     context.shadowBlur = 4;
     context.fillStyle = "#f0d18a";
     context.fillText("Q  /  E  /  CLICK", mechanism.x, y, width);
+    context.restore();
+  }
+
+  function drawGearMeshIndicator() {
+    const mesh = getGearMeshes()[0];
+    const first = mechanisms.find((mechanism) => mechanism.id === mesh.first);
+    const second = mechanisms.find((mechanism) => mechanism.id === mesh.second);
+    const shortSide = Math.min(viewWidth, viewHeight);
+    const frameInset = Math.max(10, shortSide * 0.025)
+      + Math.max(12, shortSide * 0.032)
+      + 8;
+    const gearRadius = Math.min(shortSide * 0.095, 64);
+    const y = Math.min(viewHeight - frameInset, viewHeight * 0.79 + gearRadius * 1.65);
+
+    context.save();
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "700 10px 'Segoe UI', sans-serif";
+    context.shadowColor = "rgb(0 0 0 / 80%)";
+    context.shadowBlur = 4;
+    context.fillStyle = "rgb(238 208 138 / 78%)";
+    context.fillText(`GEAR MESH  ${first.toothCount} : ${second.toothCount}`, viewWidth / 2, y);
     context.restore();
   }
 
@@ -927,6 +989,7 @@
         drawMechanismHint(mechanism);
       }
     }
+    drawGearMeshIndicator();
     drawVaultDoor(centerX, centerY, vaultRadius);
     drawClockDial(centerX, centerY, vaultRadius * 0.47, stateElapsed);
     drawRivetedFrame();
@@ -1020,6 +1083,7 @@
     getPlayerPosition: () => ({ x: player.x, y: player.y }),
     getArenaBounds,
     getMechanisms: getMechanismLayout,
+    getGearMeshes,
     getNearbyMechanism: () => getNearbyMechanism()?.id ?? null,
     transitionTo,
   });

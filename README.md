@@ -20,6 +20,8 @@ For the browser shell, open `index.html` in a browser. Press **Enter** or
 During either level, move the clockwork engineer with **WASD** or the **arrow
 keys**; movement is bounded by the arena frame. Get close to a gear to rotate
 it one tooth with **Q** or **E**, or click the nearby gear.
+The two gears are externally meshed at a **12:10** tooth ratio, so turning
+either gear drives the other in the opposite direction at the matching ratio.
 The browser state machine starts at `START`; gameplay code can advance it with
 `window.clockWorkDoors.transitionTo("LEVEL2")`, `"WIN"`, or `"LOSE"` as allowed
 by the current state. Invalid transitions are rejected.
