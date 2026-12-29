@@ -87,6 +87,11 @@
   const synchronizedValue = document.getElementById("synchronized-value");
   const startScreen = document.getElementById("start-screen");
   const startButton = document.getElementById("start-button");
+  const outcomeScreen = document.getElementById("outcome-screen");
+  const outcomeTitle = document.getElementById("outcome-title");
+  const outcomeMessage = document.getElementById("outcome-message");
+  const finalScoreValue = document.getElementById("final-score-value");
+  const restartButton = document.getElementById("restart-button");
   const integrityDisplay = document.getElementById("integrity-display");
   const integrityMeter = document.getElementById("integrity-meter");
   const integrityValue = document.getElementById("integrity-value");
@@ -104,6 +109,11 @@
     || !synchronizedValue
     || !(startScreen instanceof HTMLElement)
     || !(startButton instanceof HTMLButtonElement)
+    || !(outcomeScreen instanceof HTMLElement)
+    || !outcomeTitle
+    || !outcomeMessage
+    || !finalScoreValue
+    || !(restartButton instanceof HTMLButtonElement)
     || !integrityDisplay
     || !(integrityMeter instanceof HTMLProgressElement)
     || !integrityValue
@@ -111,7 +121,7 @@
     || !tutorialStepLabel
     || !tutorialMessage
   ) {
-    throw new Error("One or more start screen, HUD, or tutorial elements are missing.");
+    throw new Error("One or more start screen, result screen, HUD, or tutorial elements are missing.");
   }
 
   const maximumIntegrity = 100;
@@ -330,6 +340,9 @@
     }
     updateHud();
     updateTutorial();
+    if (nextState === GameState.WIN || nextState === GameState.LOSE) {
+      restartButton.focus({ preventScroll: true });
+    }
   }
 
   function updateHud() {
@@ -338,6 +351,17 @@
     objectiveValue.textContent = statePresentation.objective;
     controlsValue.textContent = statePresentation.controls;
     startScreen.hidden = currentState !== GameState.START;
+    const hasOutcome = currentState === GameState.WIN || currentState === GameState.LOSE;
+    outcomeScreen.hidden = !hasOutcome;
+    if (hasOutcome) {
+      const didWin = currentState === GameState.WIN;
+      outcomeScreen.dataset.result = didWin ? "win" : "lose";
+      outcomeTitle.textContent = didWin ? "VAULT OPENED" : "INTEGRITY DEPLETED";
+      outcomeMessage.textContent = didWin
+        ? "The final clockwork door is open. Excellent work."
+        : "The engineer is out of integrity. Restart and try the hazards again.";
+      finalScoreValue.textContent = score.toLocaleString("en-US");
+    }
     updateLiveHud();
     updateIntegrityHud();
   }
@@ -2219,6 +2243,14 @@
       pressedKeys.add(event.code);
       return;
     }
+    if (
+      (currentState === GameState.WIN || currentState === GameState.LOSE)
+      && event.code === "Tab"
+    ) {
+      event.preventDefault();
+      restartButton.focus();
+      return;
+    }
     if (!isStartKey) {
       return;
     }
@@ -2227,8 +2259,10 @@
       event.preventDefault();
       transitionTo(GameState.LEVEL1);
     } else if (currentState === GameState.WIN || currentState === GameState.LOSE) {
-      event.preventDefault();
-      transitionTo(GameState.START);
+      if (document.activeElement !== restartButton) {
+        event.preventDefault();
+        transitionTo(GameState.START);
+      }
     }
   }
 
@@ -2257,6 +2291,14 @@
   startButton.addEventListener("click", () => {
     activateAudio();
     if (currentState === GameState.START) {
+      transitionTo(GameState.LEVEL1);
+    }
+  });
+
+  restartButton.addEventListener("click", () => {
+    activateAudio();
+    if (currentState === GameState.WIN || currentState === GameState.LOSE) {
+      transitionTo(GameState.START);
       transitionTo(GameState.LEVEL1);
     }
   });

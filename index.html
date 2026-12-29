@@ -49,6 +49,26 @@
         <p class="start-screen-hint">or press Enter / Space</p>
       </section>
 
+      <section
+        id="outcome-screen"
+        class="outcome-screen"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="outcome-title"
+        aria-describedby="outcome-message outcome-final-score"
+        hidden
+      >
+        <p class="outcome-screen-kicker">G0025 / CLOCKWORK CHALLENGE</p>
+        <h1 id="outcome-title"></h1>
+        <p id="outcome-message" class="outcome-message"></p>
+        <p id="outcome-final-score" class="outcome-final-score">
+          <span>Final score</span>
+          <strong id="final-score-value">0</strong>
+        </p>
+        <button id="restart-button" class="start-button" type="button">Restart game</button>
+        <p class="outcome-hint">Press Enter or Space to play again</p>
+      </section>
+
       <section class="hud" aria-label="Heads-up display">
         <div id="hud-status" class="hud-panel" aria-label="Game status">
           <span class="hud-label">Status</span>

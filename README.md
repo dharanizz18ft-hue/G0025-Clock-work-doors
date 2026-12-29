@@ -17,7 +17,8 @@ standalone browser version built with an HTML canvas.
 
 For the browser game, open `index.html` in a browser. Its start screen summarizes
 the objectives and controls; select **Start game** or press **Enter** or
-**Space** to begin. Press **Enter** to restart after a win or loss.
+**Space** to begin. After a win or loss, the result screen shows the final
+score; choose **Restart game** or press **Enter** or **Space** to start a new run.
 During either level, move the clockwork engineer with **WASD** or the **arrow
 keys**; movement is bounded by the arena frame. Get close to a gear to rotate
 it one tooth with **Q** or **E**, or click the nearby gear.
