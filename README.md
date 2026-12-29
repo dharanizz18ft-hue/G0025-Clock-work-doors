@@ -1,8 +1,8 @@
 # G0025: Clock Work Doors
 
-A 2D game project built with Godot 4. The repository currently contains the
-initial project setup and an empty main scene; gameplay is not implemented yet.
-It also includes a standalone HTML canvas and HUD shell for the browser UI.
+A 2D game project built with Godot 4. The Godot project contains the initial
+project setup and an empty main scene. The repository also includes a playable
+standalone browser version built with an HTML canvas.
 
 ## Requirements
 
@@ -15,8 +15,9 @@ It also includes a standalone HTML canvas and HUD shell for the browser UI.
 3. Open the project and press **F6** to run the main scene, or **F5** to run
    the project.
 
-For the browser shell, open `index.html` in a browser. Press **Enter** or
-**Space** to start and **Enter** to restart after a win or loss.
+For the browser game, open `index.html` in a browser. Its start screen summarizes
+the objectives and controls; select **Start game** or press **Enter** or
+**Space** to begin. Press **Enter** to restart after a win or loss.
 During either level, move the clockwork engineer with **WASD** or the **arrow
 keys**; movement is bounded by the arena frame. Get close to a gear to rotate
 it one tooth with **Q** or **E**, or click the nearby gear.
@@ -46,6 +47,6 @@ by the current state. Invalid transitions are rejected.
 
 - `project.godot` - Godot project settings and main-scene entry point.
 - `scenes/main.tscn` - Empty 2D root scene for future game development.
-- `index.html` - Single-canvas browser shell with placeholder HUD regions.
+- `index.html` - Single-canvas browser game with its start screen and HUD.
 - `style.css` - Brass-and-mahogany clock tower arena and HUD styling.
 - `game.js` - Browser loop, state machine, and procedural gear/dial vault rendering with alignment targets.

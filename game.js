@@ -80,6 +80,8 @@
   const statusValue = document.getElementById("status-value");
   const objectiveValue = document.getElementById("objective-value");
   const controlsValue = document.getElementById("controls-value");
+  const startScreen = document.getElementById("start-screen");
+  const startButton = document.getElementById("start-button");
   const integrityDisplay = document.getElementById("integrity-display");
   const integrityMeter = document.getElementById("integrity-meter");
   const integrityValue = document.getElementById("integrity-value");
@@ -90,6 +92,8 @@
     !statusValue
     || !objectiveValue
     || !controlsValue
+    || !(startScreen instanceof HTMLElement)
+    || !(startButton instanceof HTMLButtonElement)
     || !integrityDisplay
     || !(integrityMeter instanceof HTMLProgressElement)
     || !integrityValue
@@ -97,7 +101,7 @@
     || !tutorialStepLabel
     || !tutorialMessage
   ) {
-    throw new Error("One or more HUD or tutorial elements are missing.");
+    throw new Error("One or more start screen, HUD, or tutorial elements are missing.");
   }
 
   const maximumIntegrity = 100;
@@ -314,6 +318,7 @@
     statusValue.textContent = statePresentation.label;
     objectiveValue.textContent = statePresentation.objective;
     controlsValue.textContent = statePresentation.controls;
+    startScreen.hidden = currentState !== GameState.START;
     updateIntegrityHud();
   }
 
@@ -2139,6 +2144,13 @@
   function handleKeyUp(event) {
     pressedKeys.delete(event.code);
   }
+
+  startButton.addEventListener("click", () => {
+    activateAudio();
+    if (currentState === GameState.START) {
+      transitionTo(GameState.LEVEL1);
+    }
+  });
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", handleKeyDown);
