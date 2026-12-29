@@ -126,8 +126,9 @@
 
   const maximumIntegrity = 100;
   const hazardIntegrityPenalty = 25;
-  const hazardInvulnerabilityDuration = 1.2;
+  const hazardInvulnerabilityDuration = 1.5;
   const pointsPerSynchronizedMechanism = 100;
+  const fullTurn = Math.PI * 2;
   const synchronizationTolerance = (4 * Math.PI) / 180;
   let currentState = GameState.START;
   let currentLevel = 1;
@@ -151,7 +152,7 @@
       pivotXRatio: 0.31,
       pivotYRatio: 0.14,
       amplitude: 0.55,
-      period: 4.8,
+      period: 5.2,
       phase: -Math.PI / 2,
     },
     {
@@ -159,13 +160,13 @@
       pivotXRatio: 0.69,
       pivotYRatio: 0.14,
       amplitude: 0.55,
-      period: 4.8,
+      period: 5.2,
       phase: Math.PI / 2,
     },
   ];
   const steamVentPeriod = 4.4;
-  const steamVentWarningDuration = 0.65;
-  const steamVentActiveDuration = 1.15;
+  const steamVentWarningDuration = 0.9;
+  const steamVentActiveDuration = 1;
   const steamVents = [
     { id: "left", xRatio: 0.2, phaseOffset: 0 },
     { id: "right", xRatio: 0.8, phaseOffset: steamVentPeriod / 2 },
@@ -710,7 +711,7 @@
         throw new Error(`Sync target references an unknown mechanism: ${target.id}`);
       }
 
-      const difference = normalizeAngle(mechanism.rotation - target.rotation + Math.PI) - Math.PI;
+      const difference = shortestAngleDifference(mechanism.rotation, target.rotation);
       if (Math.abs(difference) <= synchronizationTolerance) {
         synchronizedCount += 1;
       }
@@ -748,7 +749,7 @@
       const nextRotation = normalizeAngle(
         currentMechanism.rotation + (changes.get(target.id) ?? 0),
       );
-      const difference = normalizeAngle(nextRotation - target.rotation + Math.PI) - Math.PI;
+      const difference = shortestAngleDifference(nextRotation, target.rotation);
       return Math.abs(difference) <= synchronizationTolerance;
     });
   }
@@ -815,7 +816,7 @@
   }
 
   function getGearRotationChanges(target, direction) {
-    const targetDelta = (direction * Math.PI * 2) / target.toothCount;
+    const targetDelta = (direction * fullTurn) / target.toothCount;
     const changes = new Map([[target.id, targetDelta]]);
     const pending = [{ id: target.id, delta: targetDelta }];
     const visited = new Set([target.id]);
@@ -921,7 +922,24 @@
   }
 
   function normalizeAngle(angle) {
-    return ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (!Number.isFinite(angle)) {
+      throw new Error("Cannot normalize a non-finite angle.");
+    }
+
+    const wrapped = angle % fullTurn;
+    if (wrapped === 0) {
+      return 0;
+    }
+    if (wrapped < 0) {
+      const positive = wrapped + fullTurn;
+      return positive >= fullTurn ? 0 : positive;
+    }
+    return wrapped >= fullTurn ? 0 : wrapped;
+  }
+
+  function shortestAngleDifference(angle, reference) {
+    const difference = normalizeAngle(angle - reference);
+    return difference >= Math.PI ? difference - fullTurn : difference;
   }
 
   function createSynchronizationTargets(puzzle, rootAngle) {

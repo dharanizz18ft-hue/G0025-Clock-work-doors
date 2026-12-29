@@ -30,10 +30,11 @@ pulses on the final move before the coupled five-gear train aligns.
 Level 1 includes a three-step tutorial with highlighted gear targets. Level 2
 keeps the same controls without tutorial prompts and adds two sweeping pendulum
 blades plus staggered steam vents. Integrity starts at 100 and resets at the
-start of Level 2. Vents glow before firing; contact with a blade or an active
-steam jet knocks the engineer back and costs 25 integrity. Brief post-hit
-protection prevents repeated damage from one collision; four hits exhaust the
-100-point integrity meter and cause a loss.
+start of Level 2. Pendulums sweep on 5.2-second cycles; vents give a 0.9-second
+warning before 1-second bursts. Contact with a blade or an active steam jet
+knocks the engineer back and costs 25 integrity. A 1.5-second post-hit
+protection window prevents repeated damage from one collision; four hits
+exhaust the 100-point integrity meter and cause a loss.
 Level 1 uses a three-gear **12:8:10** external train. Level 2 expands the
 puzzle to five coupled gears with **12:10:8:6:9** teeth. Turning any gear
 drives the rest of its train at the matching inverse ratios; align every
