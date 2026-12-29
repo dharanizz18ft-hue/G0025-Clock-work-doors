@@ -2,6 +2,7 @@
   const GameState = Object.freeze({
     START: "START",
     LEVEL1: "LEVEL1",
+    LEVEL_TRANSITION: "LEVEL_TRANSITION",
     LEVEL2: "LEVEL2",
     WIN: "WIN",
     LOSE: "LOSE",
@@ -9,7 +10,13 @@
 
   const transitions = new Map([
     [GameState.START, [GameState.LEVEL1]],
-    [GameState.LEVEL1, [GameState.LEVEL2, GameState.WIN, GameState.LOSE]],
+    [GameState.LEVEL1, [
+      GameState.LEVEL_TRANSITION,
+      GameState.LEVEL2,
+      GameState.WIN,
+      GameState.LOSE,
+    ]],
+    [GameState.LEVEL_TRANSITION, [GameState.LEVEL2]],
     [GameState.LEVEL2, [GameState.WIN, GameState.LOSE]],
     [GameState.WIN, [GameState.START]],
     [GameState.LOSE, [GameState.START]],
@@ -35,7 +42,14 @@
       objective: "Move near a gear to rotate",
       controls: "WASD / Arrows",
       title: "LEVEL 2",
-      subtitle: "The clock tower awaits",
+      subtitle: "A second mechanism awaits",
+    },
+    [GameState.LEVEL_TRANSITION]: {
+      label: "Transition",
+      objective: "The next mechanism is opening",
+      controls: "Preparing Level 2",
+      title: "PASSAGE OPEN",
+      subtitle: "A new mechanism awaits",
     },
     [GameState.WIN]: {
       label: "Victory",
@@ -90,6 +104,7 @@
   let tutorialStep = -1;
   let tutorialHasRotated = false;
   const doorOpenDuration = 2.8;
+  const levelTransitionDuration = 2.4;
   let audioContext = null;
   let audioResumePending = false;
   let audioUnavailableReported = false;
@@ -176,6 +191,16 @@
       nextMechanicalTick = 0;
       tutorialStep = -1;
       tutorialHasRotated = false;
+      player.x = viewWidth * 0.4;
+      player.y = viewHeight * 0.91;
+      player.facing = 1;
+      for (const mechanism of mechanisms) {
+        mechanism.rotation = 0;
+      }
+    }
+    if (nextState === GameState.LEVEL2) {
+      doorTriggered = false;
+      doorOpenProgress = 0;
       player.x = viewWidth * 0.4;
       player.y = viewHeight * 0.91;
       player.facing = 1;
@@ -512,7 +537,11 @@
     if (doorTriggered && doorOpenProgress < 1) {
       doorOpenProgress = Math.min(1, doorOpenProgress + deltaTime / doorOpenDuration);
       if (doorOpenProgress === 1 && isPlaying()) {
-        transitionTo(GameState.WIN);
+        transitionTo(
+          currentState === GameState.LEVEL1
+            ? GameState.LEVEL_TRANSITION
+            : GameState.WIN,
+        );
       }
     }
 
@@ -526,6 +555,11 @@
         }
         updateTutorial();
         updateInteractionHud();
+        break;
+      case GameState.LEVEL_TRANSITION:
+        if (stateElapsed >= levelTransitionDuration) {
+          transitionTo(GameState.LEVEL2);
+        }
         break;
       case GameState.WIN:
       case GameState.LOSE:
@@ -1390,6 +1424,54 @@
     context.restore();
   }
 
+  function drawLevelTransitionBanner() {
+    if (currentState !== GameState.LEVEL_TRANSITION) {
+      return;
+    }
+
+    const progress = Math.min(stateElapsed / levelTransitionDuration, 1);
+    const fadeIn = Math.min(progress / 0.18, 1);
+    const fadeOut = Math.min((1 - progress) / 0.18, 1);
+    const alpha = Math.min(fadeIn, fadeOut);
+    const bannerWidth = Math.min(viewWidth * 0.88, 520);
+    const bannerHeight = Math.max(92, Math.min(132, viewHeight * 0.22));
+    const bannerX = (viewWidth - bannerWidth) / 2;
+    const slideOffset = (1 - fadeIn) ** 3 * viewHeight * 0.12;
+    const bannerY = (viewHeight - bannerHeight) / 2 + slideOffset;
+
+    context.save();
+    context.globalAlpha = alpha;
+    context.fillStyle = "rgb(5 8 7 / 42%)";
+    context.fillRect(0, 0, viewWidth, viewHeight);
+    traceBeveledRect(bannerX, bannerY, bannerWidth, bannerHeight, 14);
+    const banner = context.createLinearGradient(
+      bannerX,
+      bannerY,
+      bannerX,
+      bannerY + bannerHeight,
+    );
+    banner.addColorStop(0, "#493722");
+    banner.addColorStop(0.5, "#171b18");
+    banner.addColorStop(1, "#37271c");
+    context.fillStyle = banner;
+    context.fill();
+    context.lineWidth = 2;
+    context.strokeStyle = "#d5ad68";
+    context.stroke();
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#d8b878";
+    context.font = "700 12px 'Segoe UI', sans-serif";
+    context.fillText("THE VAULT HAS OPENED", viewWidth / 2, bannerY + bannerHeight * 0.25);
+    context.fillStyle = "#f3d795";
+    context.font = `700 ${Math.max(26, Math.min(42, viewWidth * 0.075))}px Georgia, serif`;
+    context.fillText("LEVEL 2", viewWidth / 2, bannerY + bannerHeight * 0.53);
+    context.fillStyle = "#eee4d0";
+    context.font = "500 13px 'Segoe UI', sans-serif";
+    context.fillText("A new mechanism awaits", viewWidth / 2, bannerY + bannerHeight * 0.8);
+    context.restore();
+  }
+
   function render() {
     context.clearRect(0, 0, viewWidth, viewHeight);
 
@@ -1435,6 +1517,7 @@
     drawRivetedFrame();
     drawVaultPlaque(centerX, centerY, vaultRadius, statePresentation);
     drawEngineer();
+    drawLevelTransitionBanner();
   }
 
   function frame(timestamp) {

@@ -26,8 +26,9 @@ The three gears form a chained external train with **12:8:10** teeth. Turning
 any gear drives the other two at the matching inverse ratios. Align all three
 brass index markers to synchronize the mechanism;
 the HUD confirms the lock and the central pin glows when alignment is reached.
-Synchronization releases the final door: its deadbolts retract and the two
-clockwork panels slide apart before the win screen appears.
+Aligning Level 1 opens the vault with retracting deadbolts and sliding panels,
+then shows a transition banner before Level 2 begins. The gear train resets for
+Level 2; synchronize it again to open the final door and win.
 The browser synthesizes mechanical ticks, gear clicks, and the bolt-unlock cue
 with Web Audio after the first key or canvas interaction. Hazard gameplay can
 trigger its zap effect through `window.clockWorkDoors.playHazardZap()`; entering
